@@ -103,7 +103,7 @@
         <!-- Left: Create or Join -->
         <div class="lg:col-span-6 space-y-4">
           <div class="glass rounded-2xl p-5 space-y-4">
-            <div class="flex items-center justify-between">
+            <div id="roomEntryHeader" class="flex items-center justify-between">
               <h3 class="font-bold text-base text-white flex items-center gap-2">
                 <i data-lucide="radio" class="w-4 h-4 text-amber-400"></i> Room Entry
               </h3>
@@ -113,6 +113,21 @@
               </div>
             </div>
 
+            <!-- Active Room Locked View (Hides Create/Join once room is created or joined) -->
+            <div id="activeRoomLockedBox" class="hidden rounded-xl bg-slate-900/95 border border-emerald-500/40 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400" id="activeRoleLabel">Room Active</div>
+                  <div class="text-base font-black text-white mt-0.5" id="activeRoomInfoText">Room IPL7X2 • CSK (Coach)</div>
+                </div>
+                <button type="button" id="btnLeaveRoomLobby" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold">
+                  Leave Room
+                </button>
+              </div>
+              <p class="text-xs text-slate-400">Your room is active. Share the link in the Waiting Lounge so friends can join.</p>
+            </div>
+
+            <div id="roomEntryForms" class="space-y-4">
             <!-- Your Name & Team -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -185,6 +200,7 @@
                 <span>Join Room &amp; Pick Team</span>
               </button>
               <p id="joinStatusText" class="text-xs text-slate-400 text-center"></p>
+            </div>
             </div>
           </div>
         </div>
@@ -994,7 +1010,8 @@
       myTeamId: 'CSK',
       peer: null,
       hostConn: null,
-      guestConns: [], // host stores connected friend PeerJS connections
+      guestConns: [],
+      kickedClientIds: new Set(), // host stores connected friend PeerJS connections
       channel: null, // same-browser BroadcastChannel fallback
       mode: 'mega',
       poolSize: 'full',
@@ -1169,6 +1186,7 @@
           document.getElementById('roomLinkBox').classList.remove('hidden');
           document.getElementById('hostStartWrap').classList.toggle('hidden', state.role !== 'host');
           document.getElementById('guestWaitBanner').classList.toggle('hidden', state.role !== 'guest');
+          setLobbyRoomLocked(true);
           renderWaitingLounge();
         }
         showToast(`Restored Room ${state.roomCode} after refresh!`, 'success');
@@ -1251,10 +1269,35 @@
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' }
+          { urls: 'stun:stun.cloudflare.com:3478' },
+          {
+            urls: 'turn:openrelay.metered.ca:80',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          }
         ]
       }
     };
+
+    function setLobbyRoomLocked(locked) {
+      document.getElementById('roomEntryHeader').classList.toggle('hidden', locked);
+      document.getElementById('roomEntryForms').classList.toggle('hidden', locked);
+      document.getElementById('activeRoomLockedBox').classList.toggle('hidden', !locked);
+      if (locked) {
+        document.getElementById('activeRoleLabel').textContent = state.role === 'host' ? 'Host • Room Live' : 'Joined Friend Room';
+        document.getElementById('activeRoomInfoText').textContent = `Room ${state.roomCode} • ${state.myTeamId} (${state.myName})`;
+      }
+    }
 
     function startHostPeer(code, isRestore = false) {
       document.getElementById('roomChatSection').classList.remove('hidden');
@@ -1268,15 +1311,14 @@
             if (!isRestore) showToast(`Room ${code} is live!`, 'success');
           });
           state.peer.on('connection', (conn) => {
-            const registerConn = () => {
-              if (!state.guestConns.includes(conn)) state.guestConns.push(conn);
-              conn.on('data', (data) => handleIncomingMessage(data, conn));
-              conn.on('close', () => {
-                state.guestConns = state.guestConns.filter(c => c !== conn);
-              });
-            };
-            if (conn.open) registerConn();
-            else conn.on('open', registerConn);
+            if (!state.guestConns.includes(conn)) state.guestConns.push(conn);
+            conn.on('data', (data) => handleIncomingMessage(data, conn));
+            conn.on('open', () => {
+              try { conn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
+            });
+            conn.on('close', () => {
+              state.guestConns = state.guestConns.filter(c => c !== conn);
+            });
           });
           state.peer.on('error', (err) => {
             document.getElementById('connStatusBadge').textContent = '🟡 Same-Browser Tab / Local Mode Ready (' + (err.type || 'offline') + ')';
@@ -1306,6 +1348,7 @@
       document.getElementById('guestWaitBanner').classList.add('hidden');
       document.getElementById('connStatusBadge').textContent = 'Starting live room...';
 
+      setLobbyRoomLocked(true);
       setupBroadcast(state.roomCode);
       renderWaitingLounge();
       saveSession();
@@ -1369,6 +1412,7 @@
       document.getElementById('joinStatusText').textContent = `Connecting to Room ${code}...`;
       document.getElementById('connStatusBadge').textContent = `Connecting to ${code}...`;
 
+      setLobbyRoomLocked(true);
       setupBroadcast(code);
       if (state.channel) {
         try { state.channel.postMessage({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId }); } catch(e) {}
@@ -1382,10 +1426,15 @@
 
       if (state.role === 'host') {
         if (msg.type === 'JOIN_REQ') {
-          // Deduplicate by clientId so BroadcastChannel + PeerJS don't add twice
+          if (msg.clientId && state.kickedClientIds.has(msg.clientId)) {
+            if (fromConn && fromConn.open) {
+              try { fromConn.send({ type: 'KICKED', targetClientId: msg.clientId }); } catch(e) {}
+            }
+            return;
+          }
           const existing = msg.clientId ? state.participants.find(p => p.clientId === msg.clientId) : null;
           if (existing) {
-            if (fromConn && !existing.peerId) existing.peerId = fromConn.peer;
+            if (fromConn && fromConn.peer) existing.peerId = fromConn.peer;
             if (fromConn && fromConn.open) {
               try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId }); } catch(e) {}
               try { fromConn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
@@ -1473,16 +1522,23 @@
             renderXIBuilder();
           }
         } else if (msg.type === 'KICKED') {
-          if (!msg.targetTeamId || msg.targetTeamId === state.myTeamId) {
+          if ((msg.targetClientId && msg.targetClientId === state.clientId) || (msg.targetTeamId && msg.targetTeamId === state.myTeamId)) {
             clearTimers();
+            clearInterval(state.joinRetryInterval);
+            clearSession();
             if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
+            if (state.peer) { try { state.peer.destroy(); } catch(e) {} state.peer = null; }
             state.role = null;
+            state.participants = [];
+            setLobbyRoomLocked(false);
             document.getElementById('screenAuction').classList.add('hidden');
             document.getElementById('screenResults').classList.add('hidden');
             document.getElementById('screenLobby').classList.remove('hidden');
             document.getElementById('btnResetGame').classList.add('hidden');
             document.getElementById('guestWaitBanner').classList.add('hidden');
             document.getElementById('roomCodePill').classList.add('hidden');
+            document.getElementById('roomChatSection').classList.add('hidden');
+            document.getElementById('waitingLoungeList').innerHTML = '<div class="text-center text-xs text-slate-500 py-14">Removed from room by Host.</div>';
             document.getElementById('connStatusBadge').textContent = 'Removed from room by Host.';
             showToast('You were removed from the room by the Host.', 'error');
           }
@@ -1490,6 +1546,42 @@
           showToast(msg.text, 'error');
         }
       }
+    }
+
+    function kickParticipant(teamId) {
+      if (state.role !== 'host' || teamId === state.myTeamId) return;
+      const target = state.participants.find(p => p.teamId === teamId);
+      if (target && target.clientId) state.kickedClientIds.add(target.clientId);
+      state.participants = state.participants.filter(p => p.teamId !== teamId);
+
+      const kickPayload = { type: 'KICKED', targetTeamId: teamId, targetClientId: target ? target.clientId : null };
+      sendToAllGuests(kickPayload);
+
+      state.guestConns.forEach(c => {
+        if (c && target && c.peer === target.peerId) {
+          setTimeout(() => { try { c.close(); } catch(e) {} }, 200);
+        }
+      });
+
+      if (state.teams[teamId]) {
+        delete state.teams[teamId];
+        if (state.highestBidder === teamId && state.currentPlayer) {
+          state.highestBidder = null;
+          state.currentBid = state.currentPlayer.base;
+          state.bidCount = 0;
+        }
+        if (state.viewingTeamId === teamId) state.viewingTeamId = state.myTeamId;
+        addFeed(`<span class="text-rose-400 font-bold">REMOVED:</span> ${target ? target.name : teamId} (${teamId}) was kicked by Host.`);
+        broadcastStateSync();
+        renderStage();
+        updateHUD();
+        updateRightTabs();
+      } else {
+        sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
+        renderWaitingLounge();
+      }
+      saveSession();
+      showToast(`Removed ${target ? target.name : teamId} from room`, 'info');
     }
 
     function renderWaitingLounge() {
@@ -2753,14 +2845,31 @@
     });
     document.getElementById('btnRunSeason').addEventListener('click', simulateSeason);
     document.getElementById('btnPlayAgain').addEventListener('click', () => { clearSession(); location.reload(); });
-    document.getElementById('btnResetGame').addEventListener('click', () => {
-      clearSession();
+    function leaveCurrentRoom() {
       clearTimers();
+      clearInterval(state.joinRetryInterval);
+      clearSession();
+      if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
+      if (state.peer) { try { state.peer.destroy(); } catch(e) {} state.peer = null; }
+      state.role = null;
+      state.participants = [];
+      state.kickedClientIds = new Set();
+      setLobbyRoomLocked(false);
       document.getElementById('screenAuction').classList.add('hidden');
       document.getElementById('screenResults').classList.add('hidden');
       document.getElementById('screenLobby').classList.remove('hidden');
       document.getElementById('btnResetGame').classList.add('hidden');
-    });
+      document.getElementById('roomCodePill').classList.add('hidden');
+      document.getElementById('roomLinkBox').classList.add('hidden');
+      document.getElementById('hostStartWrap').classList.add('hidden');
+      document.getElementById('guestWaitBanner').classList.add('hidden');
+      document.getElementById('roomChatSection').classList.add('hidden');
+      document.getElementById('waitingLoungeList').innerHTML = '<div class="text-center text-xs text-slate-500 py-14">Click "Create Private Room" to generate a live Room Code for your friends!</div>';
+      document.getElementById('connStatusBadge').textContent = 'Create or join a room to connect with friends.';
+    }
+
+    document.getElementById('btnLeaveRoomLobby').addEventListener('click', leaveCurrentRoom);
+    document.getElementById('btnResetGame').addEventListener('click', leaveCurrentRoom);
 
     document.querySelectorAll('.right-tab').forEach(tab => {
       tab.addEventListener('click', () => {
