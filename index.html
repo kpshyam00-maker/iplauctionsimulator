@@ -1325,8 +1325,14 @@
               state.guestConns = state.guestConns.filter(c => c !== conn);
             });
           });
+          state.peer.on('disconnected', () => {
+            try { if (state.peer && !state.peer.destroyed) state.peer.reconnect(); } catch(e) {}
+          });
+          state.peer.on('disconnected', () => {
+            try { if (state.peer && !state.peer.destroyed) state.peer.reconnect(); } catch(e) {}
+          });
           state.peer.on('error', (err) => {
-            document.getElementById('connStatusBadge').textContent = '🟡 Same-Browser Tab / Local Mode Ready (' + (err.type || 'offline') + ')';
+            document.getElementById('connStatusBadge').textContent = '🟡 Connection notice: ' + (err.type || 'offline');
           });
         } catch (e) {
           document.getElementById('connStatusBadge').textContent = '🟡 Same-Browser Tab / Local Mode Ready';
@@ -1381,7 +1387,10 @@
                 document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${code}`;
                 document.getElementById('joinStatusText').textContent = `Connected to ${code}! Syncing with Host...`;
                 const sendJoin = () => {
-                  if (conn.open) conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
+                  if (conn.open) {
+                  conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
+                  if (getCurrentScreenName() === 'auction') conn.send({ type: 'REQUEST_RESYNC' });
+                }
                 };
                 sendJoin();
                 clearInterval(state.joinRetryInterval);
@@ -1391,7 +1400,14 @@
 
               conn.on('data', (data) => handleIncomingMessage(data, null));
               conn.on('close', () => {
-                document.getElementById('connStatusBadge').textContent = 'Disconnected from Host.';
+                document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting to Host...';
+                if (state.role === 'guest' && state.roomCode) {
+                  setTimeout(() => {
+                    if (state.role === 'guest' && (!state.hostConn || !state.hostConn.open)) {
+                      connectToHost();
+                    }
+                  }, 2000);
+                }
               });
               conn.on('error', () => {
                 document.getElementById('joinStatusText').textContent = 'Connection error. Retrying...';
@@ -1969,13 +1985,14 @@
         renderStage();
       }
       const bidChanged = t.currentBid !== state.currentBid || t.highestBidder !== state.highestBidder;
+      const hammerChanged = t.inHammer !== state.inHammer;
       state.timer = t.timer;
       state.currentBid = t.currentBid;
       state.highestBidder = t.highestBidder;
       state.bidCount = t.bidCount;
       state.inHammer = t.inHammer;
       if (!t.inHammer) document.getElementById('hammerOverlay').classList.add('hidden');
-      if (bidChanged) {
+      if (bidChanged || hammerChanged) {
         updateBidDisplay();
         renderFriendsBidPad();
       }
@@ -2056,6 +2073,15 @@
         t.id === state.myTeamId || (state.role === 'host' && t.isLocal)
       );
 
+      if (myBidTeams.length === 0) {
+        const resyncBtn = document.createElement('button');
+        resyncBtn.type = 'button';
+        resyncBtn.className = 'w-full px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-bold text-xs';
+        resyncBtn.textContent = '🔄 Syncing your team... Tap here to refresh';
+        resyncBtn.addEventListener('click', () => sendToHost({ type: 'REQUEST_RESYNC' }));
+        pad.appendChild(resyncBtn);
+        return;
+      }
       myBidTeams.forEach((t) => {
         const isLeading = state.highestBidder === t.id;
         const eligible = canTeamBid(t, nextAmt, p) && !isLeading && !state.inHammer;
@@ -2091,7 +2117,12 @@
       if (state.role === 'host') {
         executeHostBid(teamId);
       } else {
-        sendToHost({ type: 'BID_REQ', teamId });
+        if (!state.hostConn || !state.hostConn.open) {
+          showToast('Reconnecting to Host... tap Bid again in 1s!', 'error');
+          startGuestPeer(state.roomCode, true);
+          return;
+        }
+        sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
       }
     }
 
