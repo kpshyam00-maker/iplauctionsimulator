@@ -392,11 +392,10 @@
 
         <!-- RIGHT: Tabs for Teams, My Squad, Upcoming Pool (5 cols) -->
         <div class="lg:col-span-5 glass rounded-2xl p-4 flex flex-col h-[540px]">
-          <div class="flex gap-1 bg-slate-900/90 p-1 rounded-xl mb-3 shrink-0">
+          <div class="flex gap-1.5 bg-slate-900/90 p-1 rounded-xl mb-3 shrink-0">
             <button data-tab="squad" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">Squads</button>
-            <button data-tab="teams" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">Purses</button>
-            <button data-tab="pool" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">Pool</button>
-            <button data-tab="chat" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition relative">Chat <span id="chatUnreadDot" class="hidden inline-block w-2 h-2 rounded-full bg-rose-500 ml-0.5"></span></button>
+            <button data-tab="teams" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">Room Purses</button>
+            <button data-tab="pool" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">Player Pool</button>
           </div>
 
           <!-- Tab 1: Squads -->
@@ -444,27 +443,6 @@
               </select>
             </div>
             <div id="poolList" class="flex-1 overflow-y-auto space-y-1.5 pr-1"></div>
-          </div>
-
-          <!-- Tab 4: Live Room Chat & Voice Controls -->
-          <div id="tabChat" class="hidden flex-1 flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between px-2.5 py-2 mb-2 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] shrink-0">
-              <span id="voiceStatusLabel" class="text-slate-400 font-medium">🎙️ Click "Mic Off" above to talk live</span>
-              <span id="voicePeerCount" class="text-emerald-400 font-bold">0 in voice</span>
-            </div>
-            <div id="chatMessagesList" class="flex-1 overflow-y-auto space-y-1.5 pr-1 mb-2 text-xs">
-              <div class="text-center text-[11px] text-slate-500 py-4">Send a message or turn on your mic to talk with friends!</div>
-            </div>
-            <div class="flex gap-1 mb-1.5 shrink-0 overflow-x-auto">
-              <button type="button" class="quick-chat px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px]" data-msg="🔥 Steal buy!">🔥 Steal</button>
-              <button type="button" class="quick-chat px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px]" data-msg="💸 Overpay!">💸 Overpay</button>
-              <button type="button" class="quick-chat px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px]" data-msg="😂 GG!">😂 GG</button>
-              <button type="button" class="quick-chat px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px]" data-msg="⚡ Bid fast!">⚡ Fast</button>
-            </div>
-            <div class="flex gap-1.5 shrink-0">
-              <input id="inputChatMsg" type="text" maxlength="140" placeholder="Type a message..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-amber-400 focus:outline-none" />
-              <button type="button" id="btnSendChat" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">Send</button>
-            </div>
           </div>
 
           <!-- Host Close Auction / Auto-Fill Buttons -->
@@ -569,6 +547,32 @@
 
           <div id="playingXIList" class="space-y-1.5 max-h-[390px] overflow-y-auto pr-1"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== ALWAYS-VISIBLE ROOM CHAT & VOICE BAR (BELOW ON SAME PAGE) ==================== -->
+    <section id="roomChatSection" class="hidden mt-5 glass rounded-2xl p-4 space-y-3 border border-slate-800">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i data-lucide="message-circle" class="w-4 h-4 text-amber-400"></i> Live Room Chat &amp; Voice
+        </h3>
+        <div class="flex items-center gap-3 text-xs">
+          <span id="voiceStatusLabel" class="text-slate-400 font-medium">🎙️ Click "Mic Off" at top to talk live</span>
+          <span id="voicePeerCount" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">0 in voice</span>
+        </div>
+      </div>
+
+      <div id="chatMessagesList" class="h-36 overflow-y-auto space-y-1.5 pr-1 text-xs bg-slate-950/60 rounded-xl p-2.5 border border-slate-800/80">
+        <div class="text-center text-[11px] text-slate-500 py-4">Send a message or turn on your mic to talk with friends!</div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" class="quick-chat px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs" data-msg="🔥 Steal buy!">🔥 Steal</button>
+        <button type="button" class="quick-chat px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs" data-msg="💸 Overpay!">💸 Overpay</button>
+        <button type="button" class="quick-chat px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs" data-msg="😂 GG!">😂 GG</button>
+        <button type="button" class="quick-chat px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs" data-msg="⚡ Bid fast!">⚡ Fast</button>
+        <input id="inputChatMsg" type="text" maxlength="140" placeholder="Type a message to everyone in the room..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-amber-400 focus:outline-none" />
+        <button type="button" id="btnSendChat" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">Send</button>
       </div>
     </section>
 
@@ -1058,6 +1062,122 @@
       setTimeout(() => playTone(195, 0.28, 'sawtooth', 0.06), 140);
     }
 
+    // ==================== SESSION PERSISTENCE (SURVIVES REFRESH) ====================
+    const SESSION_KEY = 'ipl_auction_pro_session_v1';
+
+    function getCurrentScreenName() {
+      if (!document.getElementById('screenResults').classList.contains('hidden')) return 'results';
+      if (!document.getElementById('screenAuction').classList.contains('hidden')) return 'auction';
+      return 'lobby';
+    }
+
+    function saveSession() {
+      if (!state.role || !state.roomCode) return;
+      try {
+        const snapshot = {
+          savedAt: Date.now(),
+          screen: getCurrentScreenName(),
+          roomCode: state.roomCode,
+          role: state.role,
+          myName: state.myName,
+          myTeamId: state.myTeamId,
+          clientId: state.clientId,
+          mode: state.mode,
+          poolSize: state.poolSize,
+          timerMax: state.timerMax,
+          minSquad: state.minSquad,
+          participants: state.participants,
+          viewingTeamId: state.viewingTeamId,
+          teams: state.teams,
+          pool: state.pool,
+          unsoldPool: state.unsoldPool,
+          currentIndex: state.currentIndex,
+          currentPlayer: state.currentPlayer,
+          currentBid: state.currentBid,
+          highestBidder: state.highestBidder,
+          bidCount: state.bidCount,
+          timer: state.timer,
+          acceleratedDone: state.acceleratedDone
+        };
+        localStorage.setItem(SESSION_KEY, JSON.stringify(snapshot));
+      } catch (e) {}
+    }
+
+    function clearSession() {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    }
+
+    function restoreSessionIfAny() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return false;
+        const s = JSON.parse(raw);
+        if (!s || !s.roomCode || !s.role || (Date.now() - s.savedAt > 6 * 3600 * 1000)) {
+          clearSession();
+          return false;
+        }
+        Object.assign(state, {
+          roomCode: s.roomCode,
+          role: s.role,
+          myName: s.myName,
+          myTeamId: s.myTeamId,
+          clientId: s.clientId || state.clientId,
+          mode: s.mode,
+          poolSize: s.poolSize,
+          timerMax: s.timerMax,
+          minSquad: s.minSquad,
+          participants: s.participants || [],
+          viewingTeamId: s.viewingTeamId || s.myTeamId,
+          teams: s.teams || {},
+          pool: s.pool || [],
+          unsoldPool: s.unsoldPool || [],
+          currentIndex: s.currentIndex || 0,
+          currentPlayer: s.currentPlayer || null,
+          currentBid: s.currentBid || 0,
+          highestBidder: s.highestBidder || null,
+          bidCount: s.bidCount || 0,
+          timer: s.timer || s.timerMax || 10,
+          acceleratedDone: !!s.acceleratedDone
+        });
+
+        document.getElementById('inputMyName').value = state.myName;
+        document.getElementById('selectMyTeam').value = state.myTeamId;
+        document.getElementById('roomChatSection').classList.remove('hidden');
+
+        // Reconnect networking with same Room Code
+        setupBroadcast(state.roomCode);
+        if (state.role === 'host') {
+          startHostPeer(state.roomCode, true);
+        } else if (state.role === 'guest') {
+          startGuestPeer(state.roomCode, true);
+        }
+
+        if (s.screen === 'auction' && state.currentPlayer) {
+          enterAuctionScreen();
+          renderStage();
+          updateHUD();
+          updateRightTabs();
+          if (state.role === 'host') startTimer();
+        } else if (s.screen === 'results') {
+          finishAuction();
+        } else {
+          // Lobby Waiting Lounge
+          document.getElementById('displayRoomCode').textContent = state.roomCode;
+          document.getElementById('roomCodePill').classList.remove('hidden');
+          const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : 'https://your-hosted-link.com/ipl_auction_pro.html');
+          document.getElementById('inputShareLink').value = baseUrl + '#room=' + state.roomCode;
+          document.getElementById('roomLinkBox').classList.remove('hidden');
+          document.getElementById('hostStartWrap').classList.toggle('hidden', state.role !== 'host');
+          document.getElementById('guestWaitBanner').classList.toggle('hidden', state.role !== 'guest');
+          renderWaitingLounge();
+        }
+        showToast(`Restored Room ${state.roomCode} after refresh!`, 'success');
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     // ==================== HELPERS ====================
     const fmtCr = (val) => val >= 1 ? `₹${val.toFixed(2)} Cr` : `₹${Math.round(val * 100)} L`;
 
@@ -1136,36 +1256,17 @@
       }
     };
 
-    function openHostRoom() {
-      state.role = 'host';
-      state.roomCode = genRoomCode();
-      state.myName = document.getElementById('inputMyName').value.trim() || 'Host';
-      state.myTeamId = document.getElementById('selectMyTeam').value;
-      state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'host', clientId: state.clientId }];
-      state.guestConns = [];
-
-      document.getElementById('displayRoomCode').textContent = state.roomCode;
-      document.getElementById('roomCodePill').classList.remove('hidden');
-      const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : 'https://your-hosted-link.com/ipl_auction_pro.html');
-      const inviteUrl = baseUrl + '#room=' + state.roomCode;
-      document.getElementById('inputShareLink').value = inviteUrl;
-      document.getElementById('roomLinkBox').classList.remove('hidden');
-      document.getElementById('hostStartWrap').classList.remove('hidden');
-      document.getElementById('guestWaitBanner').classList.add('hidden');
-      document.getElementById('connStatusBadge').textContent = 'Starting live room...';
-
-      setupBroadcast(state.roomCode);
-      renderWaitingLounge();
-
+    function startHostPeer(code, isRestore = false) {
+      document.getElementById('roomChatSection').classList.remove('hidden');
       if (typeof Peer !== 'undefined') {
         try {
           if (state.peer) state.peer.destroy();
-          state.peer = new Peer('iplpro-' + state.roomCode, PEER_CONFIG);
+          state.peer = new Peer('iplpro-' + code, PEER_CONFIG);
+          state.peer.on('call', (call) => handleIncomingVoiceCall(call));
           state.peer.on('open', () => {
             document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
-            showToast(`Room ${state.roomCode} is live!`, 'success');
+            if (!isRestore) showToast(`Room ${code} is live!`, 'success');
           });
-          state.peer.on('call', (call) => handleIncomingVoiceCall(call));
           state.peer.on('connection', (conn) => {
             const registerConn = () => {
               if (!state.guestConns.includes(conn)) state.guestConns.push(conn);
@@ -1188,27 +1289,31 @@
       }
     }
 
-    function joinFriendRoom() {
-      const code = document.getElementById('inputJoinCode').value.trim().toUpperCase();
-      if (code.length < 4) { showToast('Enter a valid Room Code', 'error'); return; }
-      state.role = 'guest';
-      state.roomCode = code;
-      state.myName = document.getElementById('inputMyName').value.trim() || 'Friend';
+    function openHostRoom() {
+      state.role = 'host';
+      state.roomCode = genRoomCode();
+      state.myName = document.getElementById('inputMyName').value.trim() || 'Host';
       state.myTeamId = document.getElementById('selectMyTeam').value;
+      state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'host', clientId: state.clientId }];
+      state.guestConns = [];
 
-      document.getElementById('displayRoomCode').textContent = code;
+      document.getElementById('displayRoomCode').textContent = state.roomCode;
       document.getElementById('roomCodePill').classList.remove('hidden');
-      document.getElementById('hostStartWrap').classList.add('hidden');
-      document.getElementById('guestWaitBanner').classList.remove('hidden');
-      document.getElementById('joinStatusText').textContent = `Connecting to Room ${code}...`;
-      document.getElementById('connStatusBadge').textContent = `Connecting to ${code}...`;
+      const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : 'https://your-hosted-link.com/ipl_auction_pro.html');
+      document.getElementById('inputShareLink').value = baseUrl + '#room=' + state.roomCode;
+      document.getElementById('roomLinkBox').classList.remove('hidden');
+      document.getElementById('hostStartWrap').classList.remove('hidden');
+      document.getElementById('guestWaitBanner').classList.add('hidden');
+      document.getElementById('connStatusBadge').textContent = 'Starting live room...';
 
-      setupBroadcast(code);
-      // Also send over same-browser BroadcastChannel immediately
-      if (state.channel) {
-        try { state.channel.postMessage({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId }); } catch(e) {}
-      }
+      setupBroadcast(state.roomCode);
+      renderWaitingLounge();
+      saveSession();
+      startHostPeer(state.roomCode, false);
+    }
 
+    function startGuestPeer(code, isRestore = false) {
+      document.getElementById('roomChatSection').classList.remove('hidden');
       if (typeof Peer !== 'undefined') {
         try {
           if (state.peer) state.peer.destroy();
@@ -1238,7 +1343,7 @@
           state.peer.on('error', (err) => {
             if (err.type === 'peer-unavailable') {
               document.getElementById('joinStatusText').textContent = `Room ${code} not found! Ask Host to create the room first.`;
-              showToast(`Room ${code} not found!`, 'error');
+              if (!isRestore) showToast(`Room ${code} not found!`, 'error');
             } else {
               document.getElementById('joinStatusText').textContent = 'Trying same-browser tab connection...';
             }
@@ -1247,6 +1352,29 @@
           document.getElementById('joinStatusText').textContent = 'Trying same-browser tab connection...';
         }
       }
+    }
+
+    function joinFriendRoom() {
+      const code = document.getElementById('inputJoinCode').value.trim().toUpperCase();
+      if (code.length < 4) { showToast('Enter a valid Room Code', 'error'); return; }
+      state.role = 'guest';
+      state.roomCode = code;
+      state.myName = document.getElementById('inputMyName').value.trim() || 'Friend';
+      state.myTeamId = document.getElementById('selectMyTeam').value;
+
+      document.getElementById('displayRoomCode').textContent = code;
+      document.getElementById('roomCodePill').classList.remove('hidden');
+      document.getElementById('hostStartWrap').classList.add('hidden');
+      document.getElementById('guestWaitBanner').classList.remove('hidden');
+      document.getElementById('joinStatusText').textContent = `Connecting to Room ${code}...`;
+      document.getElementById('connStatusBadge').textContent = `Connecting to ${code}...`;
+
+      setupBroadcast(code);
+      if (state.channel) {
+        try { state.channel.postMessage({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId }); } catch(e) {}
+      }
+      saveSession();
+      startGuestPeer(code, false);
     }
 
     function handleIncomingMessage(msg, fromConn) {
@@ -1289,6 +1417,7 @@
           }
           sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
           renderWaitingLounge();
+          saveSession();
           sfxBid();
           showToast(`${msg.name} joined as ${chosenTeam}!`, 'success');
         } else if (msg.type === 'BID_REQ') {
@@ -1544,6 +1673,7 @@
       renderStage();
       updateHUD();
       updateRightTabs();
+      saveSession();
       startTimer();
     }
 
@@ -2067,6 +2197,7 @@
       document.getElementById('championBanner').classList.add('hidden');
       renderAllRankings();
       renderXIBuilder();
+      saveSession();
     }
 
     function renderAllRankings() {
@@ -2433,9 +2564,7 @@
       row.querySelector('.break-words').textContent = msg.text;
       list.appendChild(row);
       list.scrollTop = list.scrollHeight;
-      if (state.activeTab !== 'chat') {
-        document.getElementById('chatUnreadDot').classList.remove('hidden');
-      }
+
     }
 
     function sendChatMessage(customText) {
@@ -2623,8 +2752,9 @@
       });
     });
     document.getElementById('btnRunSeason').addEventListener('click', simulateSeason);
-    document.getElementById('btnPlayAgain').addEventListener('click', () => location.reload());
+    document.getElementById('btnPlayAgain').addEventListener('click', () => { clearSession(); location.reload(); });
     document.getElementById('btnResetGame').addEventListener('click', () => {
+      clearSession();
       clearTimers();
       document.getElementById('screenAuction').classList.add('hidden');
       document.getElementById('screenResults').classList.add('hidden');
@@ -2644,8 +2774,6 @@
         document.getElementById('tabSquad').classList.toggle('hidden', target !== 'squad');
         document.getElementById('tabTeams').classList.toggle('hidden', target !== 'teams');
         document.getElementById('tabPool').classList.toggle('hidden', target !== 'pool');
-        document.getElementById('tabChat').classList.toggle('hidden', target !== 'chat');
-        if (target === 'chat') document.getElementById('chatUnreadDot').classList.add('hidden');
       });
     });
 
@@ -2688,11 +2816,12 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       initLobby();
+      const restored = restoreSessionIfAny();
       const urlParams = new URLSearchParams(location.search);
       const paramRoom = urlParams.get('room');
       const hashRoom = (location.hash && location.hash.startsWith('#room=')) ? location.hash.replace('#room=', '') : '';
       const autoRoom = (paramRoom || hashRoom).trim().toUpperCase();
-      if (autoRoom) {
+      if (!restored && autoRoom) {
         const code = autoRoom;
         if (code.length >= 4) {
           document.getElementById('btnTabJoinRoom').click();
