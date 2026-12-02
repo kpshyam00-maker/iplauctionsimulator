@@ -1437,6 +1437,7 @@
             try { if (state.peer && !state.peer.destroyed) state.peer.reconnect(); } catch(e) {}
           });
           state.peer.on('error', (err) => {
+            if (err && err.type === 'peer-unavailable') return;
             document.getElementById('connStatusBadge').textContent = '🟡 Connection notice: ' + (err.type || 'offline');
           });
         } catch (e) {
@@ -1550,10 +1551,14 @@
           });
           state.peer.on('error', (err) => {
             if (err.type === 'peer-unavailable') {
-              document.getElementById('joinStatusText').textContent = `Room ${code} not found! Ask Host to create the room first.`;
-              if (!isRestore) showToast(`Room ${code} not found!`, 'error');
+              document.getElementById('connStatusBadge').textContent = `🟡 Waiting for Host (${code})...`;
+              setTimeout(() => {
+                if (state.role === 'guest' && state.roomCode === code && (!state.hostConn || !state.hostConn.open)) {
+                  reconnectGuestDataChannel(code);
+                }
+              }, 2000);
             } else {
-              document.getElementById('joinStatusText').textContent = 'Trying same-browser tab connection...';
+              document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting...';
             }
           });
         } catch (e) {
