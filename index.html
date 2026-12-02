@@ -128,7 +128,11 @@
                   Leave / Close
                 </button>
               </div>
-              <p class="text-xs text-slate-400">Your room is active. Share the link in the Waiting Lounge so friends can join.</p>
+              <div class="flex gap-1.5 pt-1">
+                <input id="inputEditMyName" type="text" maxlength="18" placeholder="Change your name..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:border-amber-400 focus:outline-none" />
+                <button type="button" id="btnUpdateMyName" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">Update Name</button>
+              </div>
+              <p class="text-xs text-slate-400">Your room is active. You can change your name or pick a vacant team in the Lounge.</p>
             </div>
 
             <div id="roomEntryForms" class="space-y-4">
@@ -1375,6 +1379,7 @@
         document.getElementById('activeRoleLabel').textContent = state.role === 'host' ? 'Host • Room Live' : 'Joined Friend Room';
         document.getElementById('activeRoomInfoText').textContent = `Room ${state.roomCode} • ${state.myTeamId} (${state.myName})`;
         document.getElementById('btnLeaveRoomLobby').textContent = state.role === 'host' ? 'Close Room' : 'Leave Room';
+        document.getElementById('inputEditMyName').value = state.myName;
       }
     }
 
@@ -1698,6 +1703,15 @@
           renderWaitingLounge();
           saveSession();
           sfxBid();
+        } else if (msg.type === 'UPDATE_NAME') {
+          const p = state.participants.find(x => x.clientId === msg.clientId);
+          if (p && msg.name) {
+            p.name = msg.name.trim().slice(0, 18) || p.name;
+            if (state.teams[p.teamId]) state.teams[p.teamId].owner = p.name;
+            sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
+            renderWaitingLounge();
+            saveSession();
+          }
         } else if (msg.type === 'LEAVE_ROOM') {
           const leaver = state.participants.find(p => p.clientId === msg.clientId);
           state.participants = state.participants.filter(p => p.clientId !== msg.clientId);
@@ -1767,7 +1781,7 @@
               payload: {
                 mode: state.mode, poolSize: state.poolSize, timerMax: state.timerMax,
                 minSquad: state.minSquad, participants: state.participants,
-                teams: state.teams, poolIds: state.pool.map(p => p.id)
+                poolIds: state.pool.map(p => p.id)
               }
             };
             const syncPayload = {
@@ -2174,7 +2188,6 @@
           timerMax: state.timerMax,
           minSquad: state.minSquad,
           participants: state.participants,
-          teams: state.teams,
           poolIds: state.pool.map(p => p.id)
         }
       };
@@ -2194,7 +2207,12 @@
       state.timerMax = payload.timerMax;
       state.minSquad = payload.minSquad;
       state.participants = payload.participants;
-      state.teams = payload.teams;
+      if (payload.teams) {
+        state.teams = payload.teams;
+      } else {
+        const built = buildTeamsObject(payload.participants, payload.mode);
+        state.teams = built.teams;
+      }
       const me = (state.participants || []).find(p => p.clientId === state.clientId);
       if (me) {
         state.myTeamId = me.teamId;
@@ -2217,6 +2235,7 @@
         updateHUD();
         updateRightTabs();
       }
+      saveSession();
     }
 
     function enterAuctionScreen() {
@@ -2302,6 +2321,9 @@
 
     function applyGuestStateSync(payload) {
       state.lastTickAt = Date.now();
+      if (getCurrentScreenName() === 'lobby') {
+        enterAuctionScreen();
+      }
       state.currentIndex = payload.currentIndex;
       state.currentPlayer = payload.currentPlayer;
       state.currentBid = payload.currentBid;
@@ -2315,6 +2337,7 @@
       updateHUD();
       updateRightTabs();
       updateTimerUI();
+      saveSession();
     }
 
     function applyGuestTick(t) {
@@ -2324,7 +2347,10 @@
         return;
       }
       if (getCurrentScreenName() === 'lobby') {
-        sendToHost({ type: 'REQUEST_RESYNC' });
+        if (!state._lastResyncAsk || (Date.now() - state._lastResyncAsk > 900)) {
+          state._lastResyncAsk = Date.now();
+          sendToHost({ type: 'REQUEST_RESYNC' });
+        }
         return;
       }
       if (t.currentIndex !== state.currentIndex && state.pool[t.currentIndex]) {
@@ -3580,6 +3606,32 @@
       document.getElementById('waitingLoungeList').innerHTML = '<div class="text-center text-xs text-slate-500 py-14">Click "Create Private Room" to generate a live Room Code for your friends!</div>';
       document.getElementById('connStatusBadge').textContent = 'Create or join a room to connect with friends.';
     }
+
+    function updateMyDisplayName() {
+      const val = document.getElementById('inputEditMyName').value.trim();
+      if (!val) { showToast('Enter a valid name', 'error'); return; }
+      state.myName = val;
+      document.getElementById('inputMyName').value = val;
+      setLobbyRoomLocked(true);
+      if (state.role === 'host') {
+        const me = state.participants.find(p => p.clientId === state.clientId);
+        if (me) me.name = val;
+        if (state.teams[state.myTeamId]) state.teams[state.myTeamId].owner = val;
+        sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
+        renderWaitingLounge();
+      } else if (state.role === 'guest') {
+        const me = state.participants.find(p => p.clientId === state.clientId);
+        if (me) me.name = val;
+        renderWaitingLounge();
+        sendToHost({ type: 'UPDATE_NAME', clientId: state.clientId, name: val });
+      }
+      saveSession();
+      showToast(`Name updated to ${val}!`, 'success');
+    }
+    document.getElementById('btnUpdateMyName').addEventListener('click', updateMyDisplayName);
+    document.getElementById('inputEditMyName').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); updateMyDisplayName(); }
+    });
 
     document.getElementById('btnLeaveRoomLobby').addEventListener('click', () => leaveCurrentRoom(false));
     document.getElementById('btnResetGame').addEventListener('click', () => leaveCurrentRoom(false));
