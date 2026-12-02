@@ -1074,6 +1074,9 @@
       lastTickAt: 0,
       autoSyncInterval: null,
       rtmTimeout: null,
+      bidEndsAt: 0,
+      timerWorker: null,
+      wakeLock: null,
       acceleratedDone: false,
       timerInterval: null,
       joinRetryInterval: null,
@@ -1434,6 +1437,9 @@
             conn.on('close', () => {
               state.guestConns = state.guestConns.filter(c => c !== conn);
             });
+            conn.on('error', () => {
+              state.guestConns = state.guestConns.filter(c => c !== conn);
+            });
           });
           state.peer.on('disconnected', () => {
             try { if (state.peer && !state.peer.destroyed) state.peer.reconnect(); } catch(e) {}
@@ -1483,7 +1489,7 @@
     function reconnectGuestDataChannel(code) {
       if (!state.peer || state.peer.destroyed || !state.peer.id) return false;
       try {
-        const conn = state.peer.connect('iplpro-' + code, { reliable: true });
+        const conn = state.peer.connect('iplpro-' + code, { reliable: true, serialization: 'json' });
         state.hostConn = conn;
         conn.on('open', () => {
           document.getElementById('connStatusBadge').textContent = `🟢 Live in Room ${code}`;
@@ -1507,7 +1513,7 @@
             let attempts = 0;
             const connectToHost = () => {
               attempts++;
-              const conn = state.peer.connect('iplpro-' + code, { reliable: true });
+              const conn = state.peer.connect('iplpro-' + code, { reliable: true, serialization: 'json' });
               state.hostConn = conn;
               let opened = false;
 
@@ -1620,6 +1626,14 @@
           const existing = msg.clientId ? state.participants.find(p => p.clientId === msg.clientId) : null;
           if (existing) {
             if (fromConn && fromConn.peer) existing.peerId = fromConn.peer;
+            if (existing.teamId === 'UNPICKED' && msg.teamId && msg.teamId !== 'UNPICKED') {
+              const takenNow = state.participants.some(x => x.clientId !== existing.clientId && !x.isSpectator && x.teamId === msg.teamId);
+              if (msg.teamId === 'SPEC' || !takenNow) {
+                existing.teamId = msg.teamId;
+                existing.isSpectator = (msg.teamId === 'SPEC');
+                renderWaitingLounge();
+              }
+            }
             if (fromConn && fromConn.open) {
               try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId, isSpectator: !!existing.isSpectator }); } catch(e) {}
               try { fromConn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
@@ -1673,14 +1687,25 @@
             try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: chosenTeam, isSpectator: isSpec }); } catch(e) {}
           }
           sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
+          setLobbyRoomLocked(true);
           renderWaitingLounge();
           if (state.micActive) callAllRoomPeers();
           saveSession();
           sfxBid();
           showToast(`${msg.name} joined ${isSpec ? 'as Spectator 👁️' : 'as ' + chosenTeam}!`, 'success');
         } else if (msg.type === 'SELECT_TEAM') {
-          const p = state.participants.find(x => x.clientId === msg.clientId);
-          if (!p) return;
+          let p = state.participants.find(x => x.clientId === msg.clientId);
+          if (!p) {
+            p = {
+              name: (msg.name || 'Friend').trim(),
+              teamId: 'UNPICKED',
+              isSpectator: false,
+              isLocal: false,
+              peerId: fromConn ? fromConn.peer : 'tab',
+              clientId: msg.clientId
+            };
+            state.participants.push(p);
+          }
           const wantTeam = msg.teamId;
           if (wantTeam === 'SPEC') {
             p.teamId = 'SPEC';
@@ -1851,8 +1876,12 @@
           state.participants = msg.participants;
           const me = (state.participants || []).find(p => p.clientId === state.clientId);
           if (me) {
-            state.myTeamId = me.teamId;
-            state.isSpectator = !!me.isSpectator || me.teamId === 'SPEC';
+            if (me.teamId === 'UNPICKED' && state.myTeamId && state.myTeamId !== 'UNPICKED') {
+              sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, name: state.myName, teamId: state.myTeamId });
+            } else {
+              state.myTeamId = me.teamId;
+              state.isSpectator = !!me.isSpectator || me.teamId === 'SPEC';
+            }
           }
           renderWaitingLounge();
           if (state.micActive) callAllRoomPeers();
@@ -1976,7 +2005,7 @@
         state.myTeamId = teamId;
         state.isSpectator = (teamId === 'SPEC');
         renderLoungeVacantTeams();
-        sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, teamId });
+        sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, name: state.myName, teamId });
         setTimeout(() => sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, teamId }), 500);
         saveSession();
       }
@@ -2254,6 +2283,7 @@
       document.getElementById('btnPauseAuction').classList.toggle('hidden', !isHost);
       document.getElementById('hostEndControls').classList.toggle('hidden', !isHost);
 
+      keepScreenAwake();
       addFeed(`<span class="text-amber-400 font-bold">ROOM ${state.roomCode} LIVE!</span> ${state.participants.length} players • ${state.pool.length} registered players.`);
     }
 
@@ -2283,6 +2313,7 @@
       state.highestBidder = null;
       state.bidCount = 0;
       state.timer = state.timerMax;
+      state.bidEndsAt = Date.now() + state.timerMax * 1000;
 
       broadcastStateSync();
       sendToAllGuests({
@@ -2550,6 +2581,7 @@
       state.highestBidder = teamId;
       state.bidCount++;
       state.timer = state.timerMax;
+      state.bidEndsAt = Date.now() + state.timerMax * 1000;
       sfxBid();
 
       addFeed(`<strong style="color:${team.color}">${team.id} (${team.owner})</strong> bids <strong>${fmtCr(nextAmt)}</strong> for ${p.name}`);
@@ -2569,29 +2601,47 @@
       updateTimerUI();
     }
 
-    // ==================== TIMER & HAMMER ====================
-    function startTimer() {
-      clearInterval(state.timerInterval);
+    // ==================== TIMER (WEB WORKER + TIMESTAMP) & HAMMER ====================
+    function onTimerTick() {
+      if (state.paused || state.inHammer) return;
+      if (state.bidEndsAt > 0) {
+        state.timer = Math.max(0, Math.ceil((state.bidEndsAt - Date.now()) / 1000));
+      } else {
+        state.timer = Math.max(0, state.timer - 1);
+      }
+      if (state.timer <= 3 && state.timer > 0) sfxTick();
       updateTimerUI();
-      state.timerInterval = setInterval(() => {
-        if (state.paused || state.inHammer) return;
-        state.timer--;
-        if (state.timer <= 3 && state.timer > 0) sfxTick();
-        updateTimerUI();
-        if (state.role === 'host') {
-          sendToAllGuests({
-            type: 'TICK',
-            timer: state.timer,
-            currentBid: state.currentBid,
-            highestBidder: state.highestBidder,
-            bidCount: state.bidCount,
-            currentIndex: state.currentIndex,
-            inHammer: state.inHammer,
-            auctionClosed: state.auctionClosed
-          });
-          if (state.timer <= 0) triggerHammer();
-        }
-      }, 1000);
+      if (state.role === 'host') {
+        sendToAllGuests({
+          type: 'TICK',
+          timer: state.timer,
+          currentBid: state.currentBid,
+          highestBidder: state.highestBidder,
+          bidCount: state.bidCount,
+          currentIndex: state.currentIndex,
+          inHammer: state.inHammer,
+          auctionClosed: state.auctionClosed
+        });
+        if (state.timer <= 0) triggerHammer();
+      }
+    }
+
+    function startTimer() {
+      clearTimers();
+      if (!state.bidEndsAt || state.bidEndsAt < Date.now()) {
+        state.bidEndsAt = Date.now() + state.timer * 1000;
+      }
+      updateTimerUI();
+      // Use a Web Worker ticker so Host auction timer keeps running smoothly even when switching apps!
+      if (typeof Worker !== 'undefined') {
+        try {
+          const blob = new Blob(['setInterval(() => postMessage(1), 1000);'], { type: 'application/javascript' });
+          state.timerWorker = new Worker(URL.createObjectURL(blob));
+          state.timerWorker.onmessage = onTimerTick;
+          return;
+        } catch (e) {}
+      }
+      state.timerInterval = setInterval(onTimerTick, 1000);
     }
 
     function updateTimerUI() {
@@ -2604,6 +2654,10 @@
 
     function clearTimers() {
       clearInterval(state.timerInterval);
+      if (state.timerWorker) {
+        try { state.timerWorker.terminate(); } catch(e) {}
+        state.timerWorker = null;
+      }
     }
 
     function triggerHammer() {
@@ -3540,6 +3594,51 @@
         : '<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause</span>';
       if (window.lucide) lucide.createIcons();
     });
+
+    async function keepScreenAwake() {
+      if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+        try {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        } catch (e) {}
+      }
+    }
+
+    function handleAppResume() {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (!state.role || !state.roomCode) return;
+      keepScreenAwake();
+
+      if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
+        try { state.peer.reconnect(); } catch(e) {}
+      }
+
+      if (state.role === 'host') {
+        if (getCurrentScreenName() === 'auction' && !state.paused && !state.inHammer && state.bidEndsAt > 0) {
+          state.timer = Math.max(0, Math.ceil((state.bidEndsAt - Date.now()) / 1000));
+          updateTimerUI();
+          sendToAllGuests({
+            type: 'TICK',
+            timer: state.timer,
+            currentBid: state.currentBid,
+            highestBidder: state.highestBidder,
+            bidCount: state.bidCount,
+            currentIndex: state.currentIndex,
+            inHammer: state.inHammer,
+            auctionClosed: state.auctionClosed
+          });
+          if (state.timer <= 0) triggerHammer();
+        }
+      } else if (state.role === 'guest') {
+        if (!state.hostConn || !state.hostConn.open) {
+          reconnectGuestDataChannel(state.roomCode);
+        } else {
+          sendToHost({ type: 'REQUEST_RESYNC' });
+        }
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleAppResume);
+    window.addEventListener('focus', handleAppResume);
 
     document.getElementById('btnCloseAuctionHost').addEventListener('click', hostCloseAuctionNow);
     document.getElementById('btnAutoFinish').addEventListener('click', autoCompleteAuction);
