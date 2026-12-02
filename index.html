@@ -211,7 +211,7 @@
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="font-bold text-base text-white flex items-center gap-2">
-                  <i data-lucide="users" class="w-4 h-4 text-amber-400"></i> Waiting Lounge (<span id="friendsCountLabel">0</span> / 10)
+                  <i data-lucide="users" class="w-4 h-4 text-amber-400"></i> Waiting Lounge (<span id="friendsCountLabel">0</span> in room)
                 </h3>
                 <p id="connStatusBadge" class="text-[11px] text-slate-400 mt-0.5">Create or join a room to connect with friends.</p>
               </div>
@@ -1008,6 +1008,8 @@
       clientId: 'c_' + Math.random().toString(36).slice(2, 9),
       myName: 'Coach',
       myTeamId: 'CSK',
+      isSpectator: false,
+      takenTeams: [],
       peer: null,
       hostConn: null,
       guestConns: [],
@@ -1447,6 +1449,14 @@
       if (!msg || !msg.type) return;
 
       if (state.role === 'host') {
+        if (msg.type === 'PEEK_ROOM') {
+          const takenMap = {};
+          state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').forEach(p => { takenMap[p.teamId] = p.name; });
+          if (fromConn && fromConn.open) {
+            try { fromConn.send({ type: 'PEEK_RESULT', takenMap }); } catch(e) {}
+          }
+          return;
+        }
         if (msg.type === 'JOIN_REQ') {
           if (msg.clientId && state.kickedClientIds.has(msg.clientId)) {
             if (fromConn && fromConn.open) {
@@ -1458,40 +1468,84 @@
           if (existing) {
             if (fromConn && fromConn.peer) existing.peerId = fromConn.peer;
             if (fromConn && fromConn.open) {
-              try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId }); } catch(e) {}
+              try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId, isSpectator: !!existing.isSpectator }); } catch(e) {}
               try { fromConn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
+              if (getCurrentScreenName() === 'auction') {
+                try {
+                  fromConn.send({
+                    type: 'AUCTION_START',
+                    payload: {
+                      mode: state.mode, poolSize: state.poolSize, timerMax: state.timerMax,
+                      minSquad: state.minSquad, participants: state.participants,
+                      teams: state.teams, pool: state.pool
+                    }
+                  });
+                } catch(e) {}
+              }
             }
             return;
           }
 
           let chosenTeam = msg.teamId;
-          const taken = new Set(state.participants.map(p => p.teamId));
-          if (taken.has(chosenTeam)) {
+          let isSpec = chosenTeam === 'SPEC';
+          const taken = new Set(state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').map(p => p.teamId));
+
+          if (!isSpec && taken.has(chosenTeam)) {
             const free = TEAMS.find(t => !taken.has(t.id));
             if (!free) {
-              if (fromConn && fromConn.open) fromConn.send({ type: 'ERROR', text: 'Room is full (10/10 teams taken).' });
+              // All 10 slots full -> automatically allow as Spectator!
+              chosenTeam = 'SPEC';
+              isSpec = true;
+            } else {
+              // Reject duplicate team selection and tell guest which teams are taken
+              const takenMap = {};
+              state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').forEach(p => { takenMap[p.teamId] = p.name; });
+              if (fromConn && fromConn.open) {
+                try { fromConn.send({ type: 'TEAM_TAKEN', teamId: chosenTeam, takenMap }); } catch(e) {}
+              }
               return;
             }
-            chosenTeam = free.id;
           }
 
           state.participants.push({
             name: (msg.name || 'Friend').trim(),
             teamId: chosenTeam,
+            isSpectator: isSpec,
             isLocal: false,
             peerId: fromConn ? fromConn.peer : 'tab',
             clientId: msg.clientId || ('c_' + Math.random().toString(36).slice(2, 7))
           });
 
           if (fromConn && fromConn.open) {
-            try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: chosenTeam }); } catch(e) {}
+            try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: chosenTeam, isSpectator: isSpec }); } catch(e) {}
           }
           sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
           renderWaitingLounge();
           if (state.micActive) callAllRoomPeers();
           saveSession();
           sfxBid();
-          showToast(`${msg.name} joined as ${chosenTeam}!`, 'success');
+          showToast(`${msg.name} joined ${isSpec ? 'as Spectator 👁️' : 'as ' + chosenTeam}!`, 'success');
+        } else if (msg.type === 'REQUEST_RESYNC' && fromConn && fromConn.open) {
+          if (getCurrentScreenName() === 'auction') {
+            try {
+              fromConn.send({
+                type: 'AUCTION_START',
+                payload: {
+                  mode: state.mode, poolSize: state.poolSize, timerMax: state.timerMax,
+                  minSquad: state.minSquad, participants: state.participants,
+                  teams: state.teams, poolIds: state.pool.map(p => p.id)
+                }
+              });
+              fromConn.send({
+                type: 'STATE_SYNC',
+                payload: {
+                  currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
+                  currentBid: state.currentBid, highestBidder: state.highestBidder,
+                  bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
+                }
+              });
+            } catch(e) {}
+          }
         } else if (msg.type === 'BID_REQ') {
           executeHostBid(msg.teamId);
         } else if (msg.type === 'CHAT_MSG') {
@@ -1517,18 +1571,34 @@
           }
         }
       } else if (state.role === 'guest') {
-        if (msg.type === 'JOIN_ACCEPTED') {
+        if (msg.type === 'PEEK_RESULT') {
+          renderTeamDropdown(msg.takenMap || {});
+        } else if (msg.type === 'TEAM_TAKEN') {
           clearInterval(state.joinRetryInterval);
-          document.getElementById('joinStatusText').textContent = `Joined Room ${state.roomCode} as ${msg.assignedTeamId}!`;
+          setLobbyRoomLocked(false);
+          renderTeamDropdown(msg.takenMap || {});
+          document.getElementById('joinStatusText').textContent = `${msg.teamId} is already taken! Pick an available team or Spectator.`;
+          showToast(`${msg.teamId} is already taken! Select another team.`, 'error');
+        } else if (msg.type === 'JOIN_ACCEPTED') {
+          clearInterval(state.joinRetryInterval);
+          state.isSpectator = !!msg.isSpectator || msg.assignedTeamId === 'SPEC';
           state.myTeamId = msg.assignedTeamId;
           document.getElementById('selectMyTeam').value = msg.assignedTeamId;
-          showToast(`Joined! Your team: ${msg.assignedTeamId}`, 'success');
+          document.getElementById('joinStatusText').textContent = state.isSpectator
+            ? `Joined Room ${state.roomCode} as Spectator 👁️!`
+            : `Joined Room ${state.roomCode} as ${msg.assignedTeamId}!`;
+          showToast(state.isSpectator ? 'Joined as Spectator 👁️!' : `Joined! Your team: ${msg.assignedTeamId}`, 'success');
         } else if (msg.type === 'LOBBY_SYNC') {
           state.participants = msg.participants;
+          const takenMap = {};
+          (state.participants || []).filter(p => !p.isSpectator && p.teamId !== 'SPEC').forEach(p => { takenMap[p.teamId] = p.name; });
+          renderTeamDropdown(takenMap);
           renderWaitingLounge();
           if (state.micActive) callAllRoomPeers();
         } else if (msg.type === 'AUCTION_START') {
           applyGuestStart(msg.payload);
+        } else if (msg.type === 'TICK') {
+          applyGuestTick(msg);
         } else if (msg.type === 'STATE_SYNC') {
           applyGuestStateSync(msg.payload);
         } else if (msg.type === 'HAMMER_EVENT') {
@@ -1572,11 +1642,11 @@
       }
     }
 
-    function kickParticipant(teamId) {
-      if (state.role !== 'host' || teamId === state.myTeamId) return;
-      const target = state.participants.find(p => p.teamId === teamId);
+    function kickParticipant(teamId, clientId = null) {
+      if (state.role !== 'host' || (teamId === state.myTeamId && !clientId)) return;
+      const target = state.participants.find(p => clientId ? p.clientId === clientId : p.teamId === teamId);
       if (target && target.clientId) state.kickedClientIds.add(target.clientId);
-      state.participants = state.participants.filter(p => p.teamId !== teamId);
+      state.participants = state.participants.filter(p => clientId ? p.clientId !== clientId : p.teamId !== teamId);
 
       const kickPayload = { type: 'KICKED', targetTeamId: teamId, targetClientId: target ? target.clientId : null };
       sendToAllGuests(kickPayload);
@@ -1617,19 +1687,22 @@
       }
       list.innerHTML = '';
       state.participants.forEach((p, idx) => {
-        const t = TEAMS.find(x => x.id === p.teamId) || TEAMS[0];
+        const isSpec = !!p.isSpectator || p.teamId === 'SPEC';
+        const t = TEAMS.find(x => x.id === p.teamId);
+        const badgeColor = isSpec ? '#94a3b8' : (t ? t.color : '#facc15');
+        const badgeText = isSpec ? '👁️ SPEC' : (t ? t.id : p.teamId);
         const row = document.createElement('div');
         row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs';
         row.innerHTML = `
           <div class="flex items-center gap-2.5">
-            <span class="w-6 h-6 rounded-lg flex items-center justify-center font-black text-slate-950" style="background:${t.color}">${idx + 1}</span>
+            <span class="w-6 h-6 rounded-lg flex items-center justify-center font-black text-slate-950" style="background:${badgeColor}">${idx + 1}</span>
             <div>
               <div class="font-bold text-white">${p.name} ${idx === 0 ? '<span class="text-[10px] text-amber-400">(HOST)</span>' : ''}</div>
-              <div class="text-[10px] text-slate-400">${p.isLocal ? 'This Device' : 'Remote Friend'}</div>
+              <div class="text-[10px] text-slate-400">${isSpec ? 'Spectator' : (p.isLocal ? 'This Device' : 'Remote Friend')}</div>
             </div>
           </div>
           <div class="flex items-center gap-2 lounge-actions">
-            <span class="px-2.5 py-1 rounded-lg font-black text-slate-950 text-[11px]" style="background:${t.color}">${t.id}</span>
+            <span class="px-2.5 py-1 rounded-lg font-black text-slate-950 text-[11px]" style="background:${badgeColor}">${badgeText}</span>
           </div>
         `;
         if (state.role === 'host' && idx !== 0) {
@@ -1637,23 +1710,51 @@
           kickBtn.type = 'button';
           kickBtn.className = 'px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-bold text-[11px] transition';
           kickBtn.textContent = 'Kick';
-          kickBtn.addEventListener('click', () => kickParticipant(p.teamId));
+          kickBtn.addEventListener('click', () => kickParticipant(p.teamId, p.clientId));
           row.querySelector('.lounge-actions').appendChild(kickBtn);
         }
         list.appendChild(row);
       });
     }
 
-    function initLobby() {
+    function renderTeamDropdown(takenMap = {}) {
       const sel = document.getElementById('selectMyTeam');
+      const prevVal = sel.value || state.myTeamId;
       sel.innerHTML = '';
+      let firstFree = null;
+
       TEAMS.forEach(t => {
         const opt = document.createElement('option');
         opt.value = t.id;
-        opt.textContent = `${t.id} — ${t.name}`;
-        if (t.id === state.myTeamId) opt.selected = true;
+        const ownerName = takenMap[t.id];
+        if (ownerName) {
+          opt.textContent = `${t.id} — Taken (${ownerName})`;
+          opt.disabled = true;
+        } else {
+          opt.textContent = `${t.id} — ${t.name}`;
+          if (!firstFree) firstFree = t.id;
+        }
         sel.appendChild(opt);
       });
+
+      const specOpt = document.createElement('option');
+      specOpt.value = 'SPEC';
+      specOpt.textContent = '👁️ Spectator (Watch Live)';
+      sel.appendChild(specOpt);
+
+      if (prevVal === 'SPEC' || (!takenMap[prevVal] && prevVal)) {
+        sel.value = prevVal;
+      } else if (firstFree) {
+        sel.value = firstFree;
+        state.myTeamId = firstFree;
+      } else {
+        sel.value = 'SPEC';
+        state.myTeamId = 'SPEC';
+      }
+    }
+
+    function initLobby() {
+      renderTeamDropdown({});
     }
 
     // ==================== AUCTION ENGINE ====================
@@ -1661,6 +1762,7 @@
       const teams = {};
       const retainedNames = new Set();
       participants.forEach((p, idx) => {
+        if (p.isSpectator || p.teamId === 'SPEC') return;
         const baseTeam = TEAMS.find(t => t.id === p.teamId);
         if (!baseTeam) return;
         teams[baseTeam.id] = {
@@ -1691,7 +1793,7 @@
 
     function startAuction() {
       ensureAudio();
-      if (state.participants.length < 2) {
+      if (state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').length < 2) {
         showToast('Need at least 2 players! Share Room Code or click "+ Local Friend".', 'error');
         return;
       }
@@ -1701,6 +1803,11 @@
       const { teams, retainedNames } = buildTeamsObject(state.participants, state.mode);
       state.teams = teams;
       let available = RAW_PLAYERS.filter(p => !retainedNames.has(p.name));
+      // Fisher-Yates Random Shuffle for fresh player order every auction
+      for (let i = available.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [available[i], available[j]] = [available[j], available[i]];
+      }
       if (state.poolSize === 'quick') available = available.slice(0, 80);
       else if (state.poolSize === 'standard') available = available.slice(0, 140);
 
@@ -1709,10 +1816,11 @@
       state.currentIndex = 0;
       state.paused = false;
       state.inHammer = false;
+      state.auctionClosed = false;
       state.acceleratedDone = false;
       state.viewingTeamId = state.myTeamId;
 
-      sendToAllGuests({
+      const startMsg = {
         type: 'AUCTION_START',
         payload: {
           mode: state.mode,
@@ -1721,24 +1829,42 @@
           minSquad: state.minSquad,
           participants: state.participants,
           teams: state.teams,
-          pool: state.pool
+          poolIds: state.pool.map(p => p.id)
         }
-      });
+      };
+      sendToAllGuests(startMsg);
+      setTimeout(() => sendToAllGuests(startMsg), 700);
+      setTimeout(() => sendToAllGuests(startMsg), 1600);
 
       enterAuctionScreen();
       loadNextPlayer();
     }
 
     function applyGuestStart(payload) {
+      if (getCurrentScreenName() === 'auction' && state.pool.length > 0) return;
       state.mode = payload.mode;
       state.poolSize = payload.poolSize;
       state.timerMax = payload.timerMax;
       state.minSquad = payload.minSquad;
       state.participants = payload.participants;
       state.teams = payload.teams;
-      state.pool = payload.pool;
+      if (Array.isArray(payload.poolIds)) {
+        const byId = {};
+        RAW_PLAYERS.forEach(p => { byId[p.id] = p; });
+        state.pool = payload.poolIds.map(id => byId[id]).filter(Boolean);
+      } else {
+        state.pool = payload.pool || [];
+      }
       state.viewingTeamId = state.myTeamId;
       enterAuctionScreen();
+      if (state.pool[0]) {
+        state.currentIndex = 0;
+        state.currentPlayer = state.pool[0];
+        state.currentBid = state.currentPlayer.base;
+        renderStage();
+        updateHUD();
+        updateRightTabs();
+      }
     }
 
     function enterAuctionScreen() {
@@ -1826,6 +1952,36 @@
       updateTimerUI();
     }
 
+    function applyGuestTick(t) {
+      if (t.auctionClosed) {
+        finishAuction();
+        return;
+      }
+      if (getCurrentScreenName() === 'lobby') {
+        sendToHost({ type: 'REQUEST_RESYNC' });
+        return;
+      }
+      if (t.currentIndex !== state.currentIndex && state.pool[t.currentIndex]) {
+        state.currentIndex = t.currentIndex;
+        state.currentPlayer = state.pool[t.currentIndex];
+        state.inHammer = false;
+        document.getElementById('hammerOverlay').classList.add('hidden');
+        renderStage();
+      }
+      const bidChanged = t.currentBid !== state.currentBid || t.highestBidder !== state.highestBidder;
+      state.timer = t.timer;
+      state.currentBid = t.currentBid;
+      state.highestBidder = t.highestBidder;
+      state.bidCount = t.bidCount;
+      state.inHammer = t.inHammer;
+      if (!t.inHammer) document.getElementById('hammerOverlay').classList.add('hidden');
+      if (bidChanged) {
+        updateBidDisplay();
+        renderFriendsBidPad();
+      }
+      updateTimerUI();
+    }
+
     function renderStage() {
       const p = state.currentPlayer;
       if (!p) return;
@@ -1892,6 +2048,10 @@
 
       const nextAmt = getNextBidAmount(state.currentBid, state.highestBidder !== null, p.base);
       // On this device, show MY team's bid button (plus any local-only friends added on host)
+      if (state.isSpectator || state.myTeamId === 'SPEC') {
+        pad.innerHTML = `<div class="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center text-xs font-bold text-slate-300">👁️ Spectator Mode — Watching Live Auction</div>`;
+        return;
+      }
       const myBidTeams = Object.values(state.teams).filter(t =>
         t.id === state.myTeamId || (state.role === 'host' && t.isLocal)
       );
@@ -1968,11 +2128,16 @@
         if (state.timer <= 3 && state.timer > 0) sfxTick();
         updateTimerUI();
         if (state.role === 'host') {
-          sendToAllGuests({ type: 'STATE_SYNC', payload: {
-            currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
-            currentBid: state.currentBid, highestBidder: state.highestBidder,
-            bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
-          }});
+          sendToAllGuests({
+            type: 'TICK',
+            timer: state.timer,
+            currentBid: state.currentBid,
+            highestBidder: state.highestBidder,
+            bidCount: state.bidCount,
+            currentIndex: state.currentIndex,
+            inHammer: state.inHammer,
+            auctionClosed: state.auctionClosed
+          });
           if (state.timer <= 0) triggerHammer();
         }
       }, 1000);
@@ -2753,6 +2918,24 @@
     });
 
     document.getElementById('btnOpenWaitingRoom').addEventListener('click', openHostRoom);
+    document.getElementById('inputJoinCode').addEventListener('input', (e) => {
+      const code = e.target.value.trim().toUpperCase();
+      if (code.length >= 6 && typeof Peer !== 'undefined' && !state.role) {
+        try {
+          const tempPeer = new Peer(undefined, PEER_CONFIG);
+          tempPeer.on('open', () => {
+            const c = tempPeer.connect('iplpro-' + code);
+            c.on('open', () => c.send({ type: 'PEEK_ROOM' }));
+            c.on('data', (d) => {
+              if (d && d.type === 'PEEK_RESULT') {
+                renderTeamDropdown(d.takenMap || {});
+              }
+              setTimeout(() => { try { tempPeer.destroy(); } catch(err) {} }, 200);
+            });
+          });
+        } catch (err) {}
+      }
+    });
     document.getElementById('btnJoinRoom').addEventListener('click', joinFriendRoom);
 
     document.getElementById('btnAddLocalFriend').addEventListener('click', () => {
