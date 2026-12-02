@@ -67,6 +67,10 @@
           <i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i>
           <span class="hidden md:inline">Sound On</span>
         </button>
+        <button id="btnHistory" class="px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition text-xs font-medium flex items-center gap-1.5" title="Past Match History">
+          <i data-lucide="history" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden sm:inline">History</span>
+        </button>
         <button id="btnRules" class="px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition text-xs font-medium flex items-center gap-1.5">
           <i data-lucide="book-open" class="w-4 h-4 text-sky-400"></i>
           <span class="hidden sm:inline">Rules</span>
@@ -623,6 +627,26 @@
     </div>
   </div>
 
+  <!-- Match History Modal -->
+  <div id="modalHistory" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-lg w-full p-5 space-y-4 border border-slate-700 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-white flex items-center gap-2">
+          <i data-lucide="history" class="w-4 h-4 text-amber-400"></i> Completed Auctions History
+        </h3>
+        <div class="flex items-center gap-2">
+          <button id="btnClearHistory" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Clear</button>
+          <button id="btnCloseHistory" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="historyListBox" class="space-y-2 max-h-80 overflow-y-auto pr-1 text-xs">
+        <div class="text-center text-slate-500 py-8">No completed matches yet.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastBox" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
 
@@ -1137,6 +1161,57 @@
       try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
     }
 
+    const HISTORY_KEY = 'ipl_auction_pro_history_v1';
+
+    function getMatchHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      } catch (e) { return []; }
+    }
+
+    function saveMatchToHistory(entry) {
+      try {
+        const list = getMatchHistory();
+        const existingIdx = list.findIndex(x => x.roomCode === entry.roomCode && x.date === entry.date);
+        if (existingIdx >= 0) list[existingIdx] = entry;
+        else list.unshift(entry);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 12)));
+      } catch (e) {}
+    }
+
+    function renderHistoryModal() {
+      const box = document.getElementById('historyListBox');
+      const list = getMatchHistory();
+      if (!list.length) {
+        box.innerHTML = '<div class="text-center text-slate-500 py-8">No completed matches yet.</div>';
+        return;
+      }
+      box.innerHTML = list.map(item => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-black text-white">${item.roomCode} • ${item.mode.toUpperCase()} <span class="text-[10px] text-slate-400 font-normal">(${item.date})</span></div>
+            <div class="text-[11px] text-emerald-400 mt-0.5">Draft #1: ${item.draftWinner}</div>
+            ${item.seasonChamp ? `<div class="text-[11px] text-amber-300">🏆 Champ: ${item.seasonChamp}</div>` : ''}
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-[10px]">${item.teamsCount} Teams</span>
+        </div>
+      `).join('');
+    }
+
+    function clearOldResultsUI() {
+      lastSeasonResults = null;
+      state.auctionClosed = false;
+      document.getElementById('championBanner').classList.add('hidden');
+      document.getElementById('standingsBody').innerHTML = '';
+      document.getElementById('playingXIList').innerHTML = '';
+      document.getElementById('draftWinnerName').textContent = '-';
+      document.getElementById('draftWinnerMeta').textContent = '-';
+      document.getElementById('xiWinnerName').textContent = '-';
+      document.getElementById('xiWinnerMeta').textContent = '-';
+      clearOldResultsUI();
+      document.getElementById('chatMessagesList').innerHTML = '<div class="text-center text-[11px] text-slate-500 py-4">Send a message or turn on your mic to talk with friends!</div>';
+    }
+
     function restoreSessionIfAny() {
       try {
         const raw = localStorage.getItem(SESSION_KEY);
@@ -1644,9 +1719,11 @@
           else showToast(state.isSpectator ? 'Joined as Spectator 👁️!' : `Team locked: ${msg.assignedTeamId}`, 'success');
         } else if (msg.type === 'LOBBY_SYNC') {
           state.participants = msg.participants;
-          const takenMap = {};
-          (state.participants || []).filter(p => !p.isSpectator && p.teamId !== 'SPEC').forEach(p => { takenMap[p.teamId] = p.name; });
-          renderTeamDropdown(takenMap);
+          const me = (state.participants || []).find(p => p.clientId === state.clientId);
+          if (me) {
+            state.myTeamId = me.teamId;
+            state.isSpectator = !!me.isSpectator || me.teamId === 'SPEC';
+          }
           renderWaitingLounge();
           if (state.micActive) callAllRoomPeers();
         } else if (msg.type === 'AUCTION_START') {
@@ -1750,7 +1827,11 @@
         renderWaitingLounge();
         saveSession();
       } else if (state.role === 'guest') {
+        state.myTeamId = teamId;
+        state.isSpectator = (teamId === 'SPEC');
+        renderLoungeVacantTeams();
         sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, teamId });
+        saveSession();
       }
     }
 
@@ -1873,6 +1954,7 @@
       specOpt.textContent = '👁️ Spectator (Watch Live)';
       sel.appendChild(specOpt);
 
+      if (state.role) return;
       if (prevVal === 'SPEC' || (!takenMap[prevVal] && prevVal)) {
         sel.value = prevVal;
       } else if (firstFree) {
@@ -1924,7 +2006,7 @@
 
     function startAuction() {
       ensureAudio();
-      if (state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').length < 2) {
+      if (state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC' && p.teamId !== 'UNPICKED').length < 2) {
         showToast('Need at least 2 players! Share Room Code or click "+ Local Friend".', 'error');
         return;
       }
@@ -1979,6 +2061,11 @@
       state.minSquad = payload.minSquad;
       state.participants = payload.participants;
       state.teams = payload.teams;
+      const me = (state.participants || []).find(p => p.clientId === state.clientId);
+      if (me) {
+        state.myTeamId = me.teamId;
+        state.isSpectator = !!me.isSpectator || me.teamId === 'SPEC';
+      }
       if (Array.isArray(payload.poolIds)) {
         const byId = {};
         RAW_PLAYERS.forEach(p => { byId[p.id] = p; });
@@ -2180,7 +2267,7 @@
 
       const nextAmt = getNextBidAmount(state.currentBid, state.highestBidder !== null, p.base);
       // On this device, show MY team's bid button (plus any local-only friends added on host)
-      if (state.isSpectator || state.myTeamId === 'SPEC') {
+      if (state.myTeamId === 'SPEC' || state.myTeamId === 'UNPICKED') {
         pad.innerHTML = `<div class="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center text-xs font-bold text-slate-300">👁️ Spectator Mode — Watching Live Auction</div>`;
         return;
       }
@@ -2632,6 +2719,15 @@
       renderAllRankings();
       renderXIBuilder();
       saveSession();
+      const dWinText = document.getElementById('draftWinnerName').textContent;
+      saveMatchToHistory({
+        roomCode: state.roomCode,
+        mode: state.mode,
+        date: new Date().toLocaleDateString(),
+        draftWinner: dWinText,
+        seasonChamp: '',
+        teamsCount: Object.keys(state.teams).length
+      });
     }
 
     function renderAllRankings() {
@@ -2875,6 +2971,14 @@
       document.getElementById('seasonAwardsText').textContent = `Orange Cap: ${bestBat ? bestBat.name : 'N/A'} • Purple Cap: ${bestBowl ? bestBowl.name : 'N/A'}`;
       sfxSold();
       if (typeof confetti === 'function') confetti({ particleCount: 90, spread: 80, origin: { y: 0.5 } });
+      saveMatchToHistory({
+        roomCode: state.roomCode,
+        mode: state.mode,
+        date: new Date().toLocaleDateString(),
+        draftWinner: document.getElementById('draftWinnerName').textContent,
+        seasonChamp: `${champ.id} (${champ.owner})`,
+        teamsCount: Object.keys(state.teams).length
+      });
       showToast(`${champ.id} (${champ.owner}) won the Trophy!`, 'success');
     }
 
@@ -3237,6 +3341,7 @@
       state.role = null;
       state.participants = [];
       state.kickedClientIds = new Set();
+      clearOldResultsUI();
       setLobbyRoomLocked(false);
       document.getElementById('screenAuction').classList.add('hidden');
       document.getElementById('screenResults').classList.add('hidden');
@@ -3288,6 +3393,18 @@
         ? '<i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i><span class="hidden md:inline">Sound On</span>'
         : '<i data-lucide="volume-x" class="w-4 h-4 text-slate-500"></i><span class="hidden md:inline">Muted</span>';
       if (window.lucide) lucide.createIcons();
+    });
+
+    const toggleHistory = (show) => {
+      if (show) renderHistoryModal();
+      document.getElementById('modalHistory').classList.toggle('hidden', !show);
+    };
+    document.getElementById('btnHistory').addEventListener('click', () => toggleHistory(true));
+    document.getElementById('btnCloseHistory').addEventListener('click', () => toggleHistory(false));
+    document.getElementById('btnClearHistory').addEventListener('click', () => {
+      try { localStorage.removeItem(HISTORY_KEY); } catch(e) {}
+      renderHistoryModal();
+      showToast('Match history cleared!', 'info');
     });
 
     const toggleRules = (show) => document.getElementById('modalRules').classList.toggle('hidden', !show);
