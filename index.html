@@ -1030,6 +1030,8 @@
       timer: 10,
       paused: false,
       inHammer: false,
+      auctionClosed: false,
+      connWatchdog: null,
       acceleratedDone: false,
       timerInterval: null,
       joinRetryInterval: null,
@@ -1266,6 +1268,7 @@
     const PEER_CONFIG = {
       debug: 1,
       config: {
+        iceCandidatePoolSize: 4,
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
@@ -1336,7 +1339,7 @@
       state.roomCode = genRoomCode();
       state.myName = document.getElementById('inputMyName').value.trim() || 'Host';
       state.myTeamId = document.getElementById('selectMyTeam').value;
-      state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'host', clientId: state.clientId }];
+      state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'iplpro-' + state.roomCode, clientId: state.clientId }];
       state.guestConns = [];
 
       document.getElementById('displayRoomCode').textContent = state.roomCode;
@@ -1363,25 +1366,44 @@
           state.peer = new Peer(undefined, PEER_CONFIG);
           state.peer.on('call', (call) => handleIncomingVoiceCall(call));
           state.peer.on('open', () => {
-            const conn = state.peer.connect('iplpro-' + code, { reliable: true });
-            state.hostConn = conn;
-            conn.on('open', () => {
-              document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${code}`;
-              document.getElementById('joinStatusText').textContent = `Connected to ${code}! Syncing with Host...`;
-              const sendJoin = () => {
-                if (conn.open) conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
-              };
-              sendJoin();
-              clearInterval(state.joinRetryInterval);
-              state.joinRetryInterval = setInterval(sendJoin, 1500);
-            });
-            conn.on('data', (data) => handleIncomingMessage(data, null));
-            conn.on('close', () => {
-              document.getElementById('connStatusBadge').textContent = 'Disconnected from Host.';
-            });
-            conn.on('error', () => {
-              document.getElementById('joinStatusText').textContent = 'Connection error. Check Room Code or network.';
-            });
+            let attempts = 0;
+            const connectToHost = () => {
+              attempts++;
+              const conn = state.peer.connect('iplpro-' + code, { reliable: true });
+              state.hostConn = conn;
+              let opened = false;
+
+              conn.on('open', () => {
+                opened = true;
+                clearTimeout(state.connWatchdog);
+                document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${code}`;
+                document.getElementById('joinStatusText').textContent = `Connected to ${code}! Syncing with Host...`;
+                const sendJoin = () => {
+                  if (conn.open) conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
+                };
+                sendJoin();
+                clearInterval(state.joinRetryInterval);
+            clearTimeout(state.connWatchdog);
+                state.joinRetryInterval = setInterval(sendJoin, 1500);
+              });
+
+              conn.on('data', (data) => handleIncomingMessage(data, null));
+              conn.on('close', () => {
+                document.getElementById('connStatusBadge').textContent = 'Disconnected from Host.';
+              });
+              conn.on('error', () => {
+                document.getElementById('joinStatusText').textContent = 'Connection error. Retrying...';
+              });
+
+              clearTimeout(state.connWatchdog);
+              state.connWatchdog = setTimeout(() => {
+                if (!opened && state.role === 'guest' && attempts < 4) {
+                  document.getElementById('joinStatusText').textContent = `Retrying connection to ${code} (${attempts}/3)...`;
+                  connectToHost();
+                }
+              }, 4500);
+            };
+            connectToHost();
           });
           state.peer.on('error', (err) => {
             if (err.type === 'peer-unavailable') {
@@ -1466,6 +1488,7 @@
           }
           sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
           renderWaitingLounge();
+          if (state.micActive) callAllRoomPeers();
           saveSession();
           sfxBid();
           showToast(`${msg.name} joined as ${chosenTeam}!`, 'success');
@@ -1503,6 +1526,7 @@
         } else if (msg.type === 'LOBBY_SYNC') {
           state.participants = msg.participants;
           renderWaitingLounge();
+          if (state.micActive) callAllRoomPeers();
         } else if (msg.type === 'AUCTION_START') {
           applyGuestStart(msg.payload);
         } else if (msg.type === 'STATE_SYNC') {
@@ -2174,7 +2198,11 @@
       if (state.role !== 'host') return;
       clearTimers();
       state.inHammer = false;
-      sendToAllGuests({ type: 'AUCTION_END', teams: state.teams });
+      state.auctionClosed = true;
+      const endMsg = { type: 'AUCTION_END', teams: state.teams };
+      sendToAllGuests(endMsg);
+      setTimeout(() => sendToAllGuests(endMsg), 700);
+      setTimeout(() => sendToAllGuests(endMsg), 1800);
       finishAuction();
       showToast('Auction closed by Host! Rankings ready.', 'success');
     }
@@ -2281,6 +2309,9 @@
 
     function finishAuction() {
       clearTimers();
+      state.inHammer = false;
+      state.auctionClosed = true;
+      document.getElementById('hammerOverlay').classList.add('hidden');
       ensureAllLineups();
       lastSeasonResults = null;
       xiEditTeamId = state.teams[state.myTeamId] ? state.myTeamId : Object.keys(state.teams)[0];
@@ -2548,6 +2579,10 @@
         box.appendChild(audio);
       }
       audio.srcObject = stream;
+      audio.muted = false;
+      audio.volume = 1.0;
+      const playPromise = audio.play();
+      if (playPromise && playPromise.catch) playPromise.catch(() => {});
       updateVoiceCount();
     }
 
@@ -2572,30 +2607,47 @@
 
     function callAllRoomPeers() {
       if (!state.peer || !state.localStream) return;
+      const myPeerId = state.peer.id;
+      const targetPeerIds = new Set();
+
+      // Add all participants with valid remote peerIds (full mesh: everyone hears everyone!)
+      (state.participants || []).forEach(p => {
+        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host' && p.peerId !== myPeerId) {
+          targetPeerIds.add(p.peerId);
+        }
+      });
       if (state.role === 'host') {
         state.guestConns.forEach(c => {
-          if (c && c.peer && !state.mediaCalls[c.peer]) {
-            try {
-              const call = state.peer.call(c.peer, state.localStream);
-              if (call) {
-                state.mediaCalls[c.peer] = call;
-                call.on('stream', (rs) => attachRemoteAudio(c.peer, rs));
-              }
-            } catch (e) {}
-          }
+          if (c && c.peer && c.peer !== myPeerId) targetPeerIds.add(c.peer);
         });
       } else if (state.role === 'guest' && state.roomCode) {
         const hostPeerId = 'iplpro-' + state.roomCode;
-        if (!state.mediaCalls[hostPeerId]) {
+        if (hostPeerId !== myPeerId) targetPeerIds.add(hostPeerId);
+      }
+
+      targetPeerIds.forEach(pid => {
+        // Close old receive-only call if we now have a localStream to send
+        if (state.mediaCalls[pid] && !state.mediaCalls[pid]._hasLocalStream) {
+          try { state.mediaCalls[pid].close(); } catch(e) {}
+          delete state.mediaCalls[pid];
+        }
+        if (!state.mediaCalls[pid]) {
           try {
-            const call = state.peer.call(hostPeerId, state.localStream);
+            const call = state.peer.call(pid, state.localStream);
             if (call) {
-              state.mediaCalls[hostPeerId] = call;
-              call.on('stream', (rs) => attachRemoteAudio(hostPeerId, rs));
+              call._hasLocalStream = true;
+              state.mediaCalls[pid] = call;
+              call.on('stream', (rs) => attachRemoteAudio(pid, rs));
+              call.on('close', () => {
+                const el = document.getElementById('audio_' + pid);
+                if (el) el.remove();
+                delete state.mediaCalls[pid];
+                updateVoiceCount();
+              });
             }
           } catch (e) {}
         }
-      }
+      });
     }
 
     async function toggleVoiceMic() {
