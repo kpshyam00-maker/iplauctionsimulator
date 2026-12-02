@@ -125,7 +125,7 @@
                   <div class="text-base font-black text-white mt-0.5" id="activeRoomInfoText">Room IPL7X2 • CSK (Coach)</div>
                 </div>
                 <button type="button" id="btnLeaveRoomLobby" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold">
-                  Leave Room
+                  Leave / Close
                 </button>
               </div>
               <p class="text-xs text-slate-400">Your room is active. Share the link in the Waiting Lounge so friends can join.</p>
@@ -1069,6 +1069,7 @@
       connWatchdog: null,
       lastTickAt: 0,
       autoSyncInterval: null,
+      rtmTimeout: null,
       acceleratedDone: false,
       timerInterval: null,
       joinRetryInterval: null,
@@ -1259,14 +1260,16 @@
           startGuestPeer(state.roomCode, true);
         }
 
+        if (s.screen === 'results') {
+          clearSession();
+          return false;
+        }
         if (s.screen === 'auction' && state.currentPlayer) {
           enterAuctionScreen();
           renderStage();
           updateHUD();
           updateRightTabs();
           if (state.role === 'host') startTimer();
-        } else if (s.screen === 'results') {
-          finishAuction();
         } else {
           // Lobby Waiting Lounge
           document.getElementById('displayRoomCode').textContent = state.roomCode;
@@ -1356,20 +1359,10 @@
     const PEER_CONFIG = {
       debug: 0,
       config: {
-        iceCandidatePoolSize: 2,
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun.cloudflare.com:3478' },
-          {
-            urls: 'turn:openrelay.metered.ca:443',
-            username: 'openrelayproject',
-            credential: 'openrelayproject'
-          },
-          {
-            urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-            username: 'openrelayproject',
-            credential: 'openrelayproject'
-          }
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
         ]
       }
     };
@@ -1381,6 +1374,7 @@
       if (locked) {
         document.getElementById('activeRoleLabel').textContent = state.role === 'host' ? 'Host • Room Live' : 'Joined Friend Room';
         document.getElementById('activeRoomInfoText').textContent = `Room ${state.roomCode} • ${state.myTeamId} (${state.myName})`;
+        document.getElementById('btnLeaveRoomLobby').textContent = state.role === 'host' ? 'Close Room' : 'Leave Room';
       }
     }
 
@@ -1390,24 +1384,20 @@
         if (!state.role || !state.roomCode) return;
         const screen = getCurrentScreenName();
         if (state.role === 'host') {
-          if (screen === 'lobby') {
-            sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
-          } else {
-            sendToAllGuests({ type: 'PING' });
+          if (screen === 'lobby' && state.guestConns.some(c => c && c.open)) {
+            sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
           }
         } else if (state.role === 'guest') {
           if (!state.hostConn || !state.hostConn.open) {
-            startGuestPeer(state.roomCode, true);
+            reconnectGuestDataChannel(state.roomCode);
             return;
           }
-          const staleTick = (Date.now() - state.lastTickAt) > 2000;
+          const staleTick = (Date.now() - state.lastTickAt) > 3500;
           if (screen === 'lobby' || (screen === 'auction' && staleTick)) {
             sendToHost({ type: 'REQUEST_RESYNC' });
-          } else {
-            sendToHost({ type: 'PING' });
           }
         }
-      }, 1200);
+      }, 4000);
     }
 
     function startHostPeer(code, isRestore = false) {
@@ -1464,11 +1454,14 @@
       state.myTeamId = document.getElementById('selectMyTeam').value;
       state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'iplpro-' + state.roomCode, clientId: state.clientId }];
       state.guestConns = [];
+      state.teams = {};
+      state.kickedClientIds = new Set();
 
       document.getElementById('displayRoomCode').textContent = state.roomCode;
       document.getElementById('roomCodePill').classList.remove('hidden');
       const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : 'https://your-hosted-link.com/ipl_auction_pro.html');
       document.getElementById('inputShareLink').value = baseUrl + '#room=' + state.roomCode;
+      try { history.replaceState(null, '', '#room=' + state.roomCode); } catch(e) {}
       document.getElementById('roomLinkBox').classList.remove('hidden');
       document.getElementById('hostStartWrap').classList.remove('hidden');
       document.getElementById('guestWaitBanner').classList.add('hidden');
@@ -1479,6 +1472,21 @@
       renderWaitingLounge();
       saveSession();
       startHostPeer(state.roomCode, false);
+    }
+
+    function reconnectGuestDataChannel(code) {
+      if (!state.peer || state.peer.destroyed || !state.peer.id) return false;
+      try {
+        const conn = state.peer.connect('iplpro-' + code, { reliable: true });
+        state.hostConn = conn;
+        conn.on('open', () => {
+          document.getElementById('connStatusBadge').textContent = `🟢 Live in Room ${code}`;
+          conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
+          if (getCurrentScreenName() === 'auction') conn.send({ type: 'REQUEST_RESYNC' });
+        });
+        conn.on('data', (data) => handleIncomingMessage(data, null));
+        return true;
+      } catch (e) { return false; }
     }
 
     function startGuestPeer(code, isRestore = false) {
@@ -1685,6 +1693,68 @@
           renderWaitingLounge();
           saveSession();
           sfxBid();
+        } else if (msg.type === 'LEAVE_ROOM') {
+          const leaver = state.participants.find(p => p.clientId === msg.clientId);
+          state.participants = state.participants.filter(p => p.clientId !== msg.clientId);
+          if (leaver && leaver.peerId) {
+            state.guestConns = state.guestConns.filter(c => {
+              if (c && c.peer === leaver.peerId) { try { c.close(); } catch(e) {} return false; }
+              return true;
+            });
+          }
+          if (getCurrentScreenName() === 'lobby') {
+            sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
+            renderWaitingLounge();
+          } else if (leaver && state.teams[leaver.teamId]) {
+            addFeed(`<span class="text-slate-400">${leaver.name} (${leaver.teamId}) left the room.</span>`);
+          }
+          saveSession();
+        } else if (msg.type === 'MID_JOIN_TEAM') {
+          const p = state.participants.find(x => x.clientId === msg.clientId);
+          const wantTeam = msg.teamId;
+          if (wantTeam !== 'SPEC' && state.teams[wantTeam]) {
+            if (fromConn && fromConn.open) {
+              try { fromConn.send({ type: 'ERROR', text: `${wantTeam} is already taken!` }); } catch(e) {}
+            }
+            return;
+          }
+          if (p) {
+            p.teamId = wantTeam;
+            p.isSpectator = (wantTeam === 'SPEC');
+          } else {
+            state.participants.push({
+              name: (msg.name || 'Friend').trim(),
+              teamId: wantTeam,
+              isSpectator: (wantTeam === 'SPEC'),
+              isLocal: false,
+              peerId: fromConn ? fromConn.peer : 'tab',
+              clientId: msg.clientId
+            });
+          }
+          if (wantTeam !== 'SPEC') {
+            const baseTeam = TEAMS.find(t => t.id === wantTeam);
+            if (baseTeam) {
+              state.teams[wantTeam] = {
+                ...baseTeam,
+                isHuman: true,
+                isLocal: false,
+                owner: (msg.name || 'Friend').trim(),
+                purse: 120.0,
+                rtm: state.mode === 'mega' ? 2 : 1,
+                squad: [],
+                osCount: 0
+              };
+            }
+          }
+          if (fromConn && fromConn.open) {
+            try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: wantTeam, isSpectator: wantTeam === 'SPEC' }); } catch(e) {}
+          }
+          addFeed(`<span class="text-sky-400 font-bold">JOINED:</span> ${msg.name} took ${wantTeam}!`);
+          broadcastStateSync();
+          sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
+          renderFriendsBidPad();
+          updateRightTabs();
+          saveSession();
         } else if (msg.type === 'REQUEST_RESYNC') {
           if (getCurrentScreenName() === 'auction') {
             const startPayload = {
@@ -1755,6 +1825,10 @@
           if (msg.assignedTeamId === 'UNPICKED') showToast('Joined! Now pick a vacant team in the Lounge.', 'success');
           else showToast(state.isSpectator ? 'Joined as Spectator 👁️!' : `Team locked: ${msg.assignedTeamId}`, 'success');
         } else if (msg.type === 'LOBBY_SYNC') {
+          if (Array.isArray(msg.kickedClientIds) && msg.kickedClientIds.includes(state.clientId)) {
+            handleIncomingMessage({ type: 'KICKED', targetClientId: state.clientId }, null);
+            return;
+          }
           state.participants = msg.participants;
           const me = (state.participants || []).find(p => p.clientId === state.clientId);
           if (me) {
@@ -1790,10 +1864,15 @@
             renderAllRankings();
             renderXIBuilder();
           }
+        } else if (msg.type === 'ROOM_CLOSED') {
+          leaveCurrentRoom(true);
+          showToast('Room was closed by the Host.', 'info');
         } else if (msg.type === 'KICKED') {
           if ((msg.targetClientId && msg.targetClientId === state.clientId) || (msg.targetTeamId && msg.targetTeamId === state.myTeamId)) {
             clearTimers();
             clearInterval(state.joinRetryInterval);
+            clearInterval(state.autoSyncInterval);
+            clearTimeout(state.connWatchdog);
             clearSession();
             if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
             if (state.peer) { try { state.peer.destroy(); } catch(e) {} state.peer = null; }
@@ -1827,13 +1906,17 @@
       const kickPayload = { type: 'KICKED', targetTeamId: teamId, targetClientId: target ? target.clientId : null };
       sendToAllGuests(kickPayload);
 
-      state.guestConns.forEach(c => {
-        if (c && target && c.peer === target.peerId) {
-          setTimeout(() => { try { c.close(); } catch(e) {} }, 200);
-        }
-      });
+      if (target && target.peerId) {
+        state.guestConns = state.guestConns.filter(c => {
+          if (c && c.peer === target.peerId) {
+            setTimeout(() => { try { c.close(); } catch(e) {} }, 250);
+            return false;
+          }
+          return true;
+        });
+      }
 
-      if (state.teams[teamId]) {
+      if (getCurrentScreenName() !== 'lobby' && state.teams[teamId]) {
         delete state.teams[teamId];
         if (state.highestBidder === teamId && state.currentPlayer) {
           state.highestBidder = null;
@@ -1847,7 +1930,7 @@
         updateHUD();
         updateRightTabs();
       } else {
-        sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
+        sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
         renderWaitingLounge();
       }
       saveSession();
@@ -1875,6 +1958,7 @@
         state.isSpectator = (teamId === 'SPEC');
         renderLoungeVacantTeams();
         sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, teamId });
+        setTimeout(() => sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, teamId }), 500);
         saveSession();
       }
     }
@@ -2135,6 +2219,8 @@
       document.getElementById('screenResults').classList.add('hidden');
       document.getElementById('screenAuction').classList.remove('hidden');
       document.getElementById('btnResetGame').classList.remove('hidden');
+      document.getElementById('btnResetGame').innerHTML = state.role === 'host' ? '<i data-lucide="power" class="w-3.5 h-3.5"></i><span>Close Room</span>' : '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
+      if (window.lucide) lucide.createIcons();
       document.getElementById('hudRoomCode').textContent = state.roomCode;
       document.getElementById('auctionFeed').innerHTML = '';
 
@@ -2324,8 +2410,43 @@
 
       const nextAmt = getNextBidAmount(state.currentBid, state.highestBidder !== null, p.base);
       // On this device, show MY team's bid button (plus any local-only friends added on host)
-      if (state.myTeamId === 'SPEC' || state.myTeamId === 'UNPICKED') {
+      if (state.myTeamId === 'SPEC') {
         pad.innerHTML = `<div class="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center text-xs font-bold text-slate-300">👁️ Spectator Mode — Watching Live Auction</div>`;
+        return;
+      }
+      if (state.myTeamId === 'UNPICKED') {
+        const vacant = TEAMS.filter(t => !state.teams[t.id]);
+        const wrap = document.createElement('div');
+        wrap.className = 'w-full space-y-2';
+        wrap.innerHTML = `<div class="text-xs font-bold text-sky-300">Pick a Vacant Team to Join Bidding:</div>`;
+        const grid = document.createElement('div');
+        grid.className = 'flex flex-wrap gap-1.5';
+        vacant.forEach(t => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-white';
+          b.textContent = t.id;
+          b.addEventListener('click', () => {
+            state.myTeamId = t.id;
+            state.isSpectator = false;
+            sendToHost({ type: 'MID_JOIN_TEAM', clientId: state.clientId, name: state.myName, teamId: t.id });
+            renderFriendsBidPad();
+          });
+          grid.appendChild(b);
+        });
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300';
+        sb.textContent = '👁️ Watch as Spectator';
+        sb.addEventListener('click', () => {
+          state.myTeamId = 'SPEC';
+          state.isSpectator = true;
+          sendToHost({ type: 'MID_JOIN_TEAM', clientId: state.clientId, name: state.myName, teamId: 'SPEC' });
+          renderFriendsBidPad();
+        });
+        grid.appendChild(sb);
+        wrap.appendChild(grid);
+        pad.appendChild(wrap);
         return;
       }
       const myBidTeams = Object.values(state.teams).filter(t =>
@@ -2478,6 +2599,12 @@
         const evt = { status: 'RTM_PROMPT', player: p, winnerId: winner.id, rtmOwnerId: rtmOwner.id, price: state.currentBid };
         sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt });
         applyGuestHammer(evt);
+        clearTimeout(state.rtmTimeout);
+        state.rtmTimeout = setTimeout(() => {
+          if (state.inHammer && state.currentPlayer && state.currentPlayer.id === p.id) {
+            hostFinalizeSale(winner, p, state.currentBid, false);
+          }
+        }, 10000);
         return;
       }
 
@@ -2485,6 +2612,7 @@
     }
 
     function hostFinalizeSale(team, player, price, viaRTM) {
+      clearTimeout(state.rtmTimeout);
       team.purse = +(team.purse - price).toFixed(2);
       team.squad.push({ ...player, soldPrice: price, viaRTM });
       if (player.nat === 'OS') team.osCount++;
@@ -2792,7 +2920,7 @@
       document.getElementById('championBanner').classList.add('hidden');
       renderAllRankings();
       renderXIBuilder();
-      saveSession();
+      clearSession();
       const dWinText = document.getElementById('draftWinnerName').textContent;
       saveMatchToHistory({
         roomCode: state.roomCode,
@@ -3406,15 +3534,33 @@
     });
     document.getElementById('btnRunSeason').addEventListener('click', simulateSeason);
     document.getElementById('btnPlayAgain').addEventListener('click', () => { clearSession(); location.reload(); });
-    function leaveCurrentRoom() {
+    function leaveCurrentRoom(fromRemoteClose = false) {
+      if (!fromRemoteClose) {
+        if (state.role === 'host') {
+          sendToAllGuests({ type: 'ROOM_CLOSED' });
+        } else if (state.role === 'guest') {
+          sendToHost({ type: 'LEAVE_ROOM', clientId: state.clientId });
+        }
+      }
       clearTimers();
       clearInterval(state.joinRetryInterval);
+      clearInterval(state.autoSyncInterval);
+      clearTimeout(state.connWatchdog);
+      clearTimeout(state.rtmTimeout);
       clearSession();
-      if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
-      if (state.peer) { try { state.peer.destroy(); } catch(e) {} state.peer = null; }
+      setTimeout(() => {
+        if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
+        if (state.peer) { try { state.peer.destroy(); } catch(e) {} state.peer = null; }
+      }, 150);
       state.role = null;
+      state.roomCode = genRoomCode();
+      state.myTeamId = 'CSK';
+      state.isSpectator = false;
       state.participants = [];
+      state.teams = {};
+      state.guestConns = [];
       state.kickedClientIds = new Set();
+      try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
       clearOldResultsUI();
       setLobbyRoomLocked(false);
       document.getElementById('screenAuction').classList.add('hidden');
@@ -3430,8 +3576,8 @@
       document.getElementById('connStatusBadge').textContent = 'Create or join a room to connect with friends.';
     }
 
-    document.getElementById('btnLeaveRoomLobby').addEventListener('click', leaveCurrentRoom);
-    document.getElementById('btnResetGame').addEventListener('click', leaveCurrentRoom);
+    document.getElementById('btnLeaveRoomLobby').addEventListener('click', () => leaveCurrentRoom(false));
+    document.getElementById('btnResetGame').addEventListener('click', () => leaveCurrentRoom(false));
 
     document.querySelectorAll('.right-tab').forEach(tab => {
       tab.addEventListener('click', () => {
