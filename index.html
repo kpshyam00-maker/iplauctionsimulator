@@ -1079,6 +1079,8 @@
       pool: [],
       unsoldPool: [],
       soldLog: [],
+      rtmPending: null,
+      rtmResolved: false,
       soldUnsoldSubTab: 'sold',
       currentIndex: 0,
       currentPlayer: null,
@@ -1454,7 +1456,7 @@
             return;
           }
           const staleTick = (Date.now() - state.lastTickAt) > 3500;
-          if (screen === 'lobby' || (screen === 'auction' && staleTick)) {
+          if (!state.inHammer && (screen === 'lobby' || (screen === 'auction' && staleTick))) {
             sendToHost({ type: 'REQUEST_RESYNC' });
           }
         }
@@ -1938,10 +1940,19 @@
               }
             };
             if (fromConn && fromConn.open) {
-              try { fromConn.send(startPayload); fromConn.send(syncPayload); } catch(e) {}
+              try {
+                fromConn.send(startPayload);
+                fromConn.send(syncPayload);
+                if (state.inHammer && state.rtmPending) {
+                  fromConn.send({ type: 'HAMMER_EVENT', payload: state.rtmPending });
+                }
+              } catch(e) {}
             } else {
               sendToAllGuests(startPayload);
               sendToAllGuests(syncPayload);
+              if (state.inHammer && state.rtmPending) {
+                sendToAllGuests({ type: 'HAMMER_EVENT', payload: state.rtmPending });
+              }
             }
           }
         } else if (msg.type === 'BID_REQ') {
@@ -1963,15 +1974,21 @@
             renderXIBuilder();
           }
         } else if (msg.type === 'RTM_DECISION') {
+          if (state.rtmResolved || !state.rtmPending) return;
+          state.rtmResolved = true;
+          const pending = state.rtmPending;
+          state.rtmPending = null;
+          clearTimeout(state.rtmTimeout);
           if (msg.useRTM) {
             const rtmTeam = state.teams[msg.teamId];
             if (rtmTeam && rtmTeam.rtm > 0) {
               rtmTeam.rtm--;
-              hostFinalizeSale(rtmTeam, state.currentPlayer, state.currentBid, true);
+              hostFinalizeSale(rtmTeam, pending.player || state.currentPlayer, pending.price || state.currentBid, true);
+              return;
             }
-          } else {
-            hostFinalizeSale(state.teams[state.highestBidder], state.currentPlayer, state.currentBid, false);
           }
+          const bidWinner = state.teams[pending.winnerId] || state.teams[state.highestBidder];
+          hostFinalizeSale(bidWinner, pending.player || state.currentPlayer, pending.price || state.currentBid, false);
         }
       } else if (state.role === 'guest') {
         if (msg.type === 'PEEK_RESULT') {
@@ -2423,6 +2440,8 @@
     function loadNextPlayer() {
       clearTimers();
       state.inHammer = false;
+      state.rtmPending = null;
+      state.rtmResolved = false;
       document.getElementById('hammerOverlay').classList.add('hidden');
       document.getElementById('rtmPromptActions').classList.add('hidden');
 
@@ -2496,7 +2515,7 @@
       state.timer = payload.timer;
       state.teams = payload.teams;
       state.inHammer = payload.inHammer;
-      document.getElementById('hammerOverlay').classList.add('hidden');
+      if (!payload.inHammer) document.getElementById('hammerOverlay').classList.add('hidden');
       renderStage();
       updateHUD();
       updateRightTabs();
@@ -2863,7 +2882,7 @@
     }
 
     function triggerHammer() {
-      if (state.role !== 'host') return;
+      if (state.role !== 'host' || state.inHammer) return;
       clearTimers();
       state.inHammer = true;
       const p = state.currentPlayer;
@@ -2884,11 +2903,15 @@
 
       if (rtmOwner) {
         const evt = { status: 'RTM_PROMPT', player: p, winnerId: winner.id, rtmOwnerId: rtmOwner.id, price: state.currentBid };
+        state.rtmPending = evt;
+        state.rtmResolved = false;
         sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt });
         applyGuestHammer(evt);
         clearTimeout(state.rtmTimeout);
         state.rtmTimeout = setTimeout(() => {
-          if (state.inHammer && state.currentPlayer && state.currentPlayer.id === p.id && state.highestBidder) {
+          if (!state.rtmResolved && state.currentPlayer && state.currentPlayer.id === p.id) {
+            state.rtmResolved = true;
+            state.rtmPending = null;
             const bidWinner = state.teams[state.highestBidder] || winner;
             hostFinalizeSale(bidWinner, p, state.currentBid, false);
           }
@@ -2901,6 +2924,8 @@
 
     function hostFinalizeSale(team, player, price, viaRTM) {
       clearTimeout(state.rtmTimeout);
+      state.rtmResolved = true;
+      state.rtmPending = null;
       team.purse = +(team.purse - price).toFixed(2);
       team.squad.push({ ...player, soldPrice: price, viaRTM });
       if (player.nat === 'OS') team.osCount++;
@@ -2912,6 +2937,7 @@
 
     function applyGuestHammer(evt) {
       state.inHammer = true;
+      state.lastTickAt = Date.now();
       if (evt.teams) state.teams = evt.teams;
       const overlay = document.getElementById('hammerOverlay');
       const rtmActions = document.getElementById('rtmPromptActions');
@@ -2936,31 +2962,38 @@
         document.getElementById('hammerDetail').textContent = `${evt.winnerId} won ${evt.player.name} for ${fmtCr(evt.price)}. Waiting on ${evt.rtmOwnerId} (${rtmTeam.owner})!`;
         document.getElementById('hammerTag').textContent = `${rtmTeam.rtm} RTM Card(s) • Goes to ${evt.winnerId} in 8s if unused`;
 
+        const btnUse = document.getElementById('btnUseRTM');
+        const btnDecline = document.getElementById('btnDeclineRTM');
+        btnUse.disabled = false;
+        btnDecline.disabled = false;
         if (state.myTeamId === evt.rtmOwnerId || (state.role === 'host' && rtmTeam.isLocal)) {
           rtmActions.classList.remove('hidden');
-          document.getElementById('btnUseRTM').onclick = () => {
+          btnUse.onclick = () => {
+            btnUse.disabled = true;
+            btnDecline.disabled = true;
             if (state.role === 'host') {
+              if (state.rtmResolved) return;
+              state.rtmResolved = true;
+              state.rtmPending = null;
               rtmTeam.rtm--;
               hostFinalizeSale(rtmTeam, evt.player, evt.price, true);
             } else {
               sendToHost({ type: 'RTM_DECISION', teamId: evt.rtmOwnerId, useRTM: true });
             }
           };
-          document.getElementById('btnDeclineRTM').onclick = () => {
+          btnDecline.onclick = () => {
+            btnUse.disabled = true;
+            btnDecline.disabled = true;
             if (state.role === 'host') {
+              if (state.rtmResolved) return;
+              state.rtmResolved = true;
+              state.rtmPending = null;
               hostFinalizeSale(state.teams[evt.winnerId], evt.player, evt.price, false);
             } else {
               sendToHost({ type: 'RTM_DECISION', teamId: evt.rtmOwnerId, useRTM: false });
             }
           };
         }
-        setTimeout(() => {
-          if (state.inHammer && document.getElementById('rtmPromptActions').classList.contains('hidden')) {
-            state.inHammer = false;
-            document.getElementById('hammerOverlay').classList.add('hidden');
-            renderFriendsBidPad();
-          }
-        }, 1800);
       } else if (evt.status === 'SOLD') {
         setTimeout(() => {
           if (state.inHammer && document.getElementById('rtmPromptActions').classList.contains('hidden')) {
