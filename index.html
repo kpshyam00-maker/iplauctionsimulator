@@ -1276,6 +1276,10 @@
         }
         if (s.screen === 'auction' && state.currentPlayer) {
           enterAuctionScreen();
+          if (state.role === 'host') {
+            state.timer = Math.max(1, state.timer || state.timerMax || 10);
+            state.bidEndsAt = Date.now() + state.timer * 1000;
+          }
           renderStage();
           updateHUD();
           updateRightTabs();
@@ -1353,8 +1357,14 @@
     }
 
     function sendToAllGuests(msg) {
-      state.guestConns.forEach(c => {
-        if (c && c.open) { try { c.send(msg); } catch(e) {} }
+      state.guestConns = state.guestConns.filter(c => {
+        if (!c) return false;
+        const dcState = c.dataChannel ? c.dataChannel.readyState : (c.open ? 'open' : 'connecting');
+        if (dcState === 'closed' || dcState === 'closing') return false;
+        if (c.open && dcState === 'open') {
+          try { c.send(msg); } catch(e) { return false; }
+        }
+        return true;
       });
       if (state.channel) { try { state.channel.postMessage(msg); } catch(e) {} }
     }
@@ -1435,6 +1445,16 @@
               try {
                 conn.send({ type: 'LOBBY_SYNC', participants: state.participants });
                 if (isRestore) conn.send({ type: 'HOST_RECONNECTED' });
+                if (getCurrentScreenName() === 'auction') {
+                  conn.send({
+                    type: 'STATE_SYNC',
+                    payload: {
+                      currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
+                      currentBid: state.currentBid, highestBidder: state.highestBidder,
+                      bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
+                    }
+                  });
+                }
               } catch(e) {}
             });
             conn.on('close', () => {
@@ -1529,7 +1549,7 @@
                   if (conn.open) {
                   conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
                   if (getCurrentScreenName() === 'auction') {
-                    setTimeout(() => { if (conn.open) conn.send({ type: 'REQUEST_RESYNC' }); }, 150);
+                    if (conn.open) conn.send({ type: 'REQUEST_RESYNC' });
                   }
                 }
                 };
@@ -1572,7 +1592,7 @@
                 if (state.role === 'guest' && state.roomCode === code && (!state.hostConn || !state.hostConn.open)) {
                   reconnectGuestDataChannel(code);
                 }
-              }, 2000);
+              }, 800);
             } else {
               document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting...';
             }
@@ -1630,7 +1650,15 @@
           }
           const existing = msg.clientId ? state.participants.find(p => p.clientId === msg.clientId) : null;
           if (existing) {
-            if (fromConn && fromConn.peer) existing.peerId = fromConn.peer;
+            if (fromConn && fromConn.peer && existing.peerId !== fromConn.peer) {
+              const oldPid = existing.peerId;
+              state.guestConns = state.guestConns.filter(c => {
+                if (c && c.peer === oldPid) { try { c.close(); } catch(e) {} return false; }
+                return true;
+              });
+              if (state.mediaCalls[oldPid]) { try { state.mediaCalls[oldPid].close(); } catch(e) {} delete state.mediaCalls[oldPid]; }
+              existing.peerId = fromConn.peer;
+            }
             if (existing.teamId === 'UNPICKED' && msg.teamId && msg.teamId !== 'UNPICKED') {
               const takenNow = state.participants.some(x => x.clientId !== existing.clientId && !x.isSpectator && x.teamId === msg.teamId);
               if (msg.teamId === 'SPEC' || !takenNow) {
@@ -2226,9 +2254,8 @@
         }
       };
       sendToAllGuests(startMsg);
-      setTimeout(() => sendToAllGuests(startMsg), 700);
-      setTimeout(() => sendToAllGuests(startMsg), 1600);
-      setTimeout(() => sendToAllGuests(startMsg), 3000);
+      setTimeout(() => sendToAllGuests(startMsg), 400);
+      setTimeout(() => sendToAllGuests(startMsg), 1000);
 
       enterAuctionScreen();
       loadNextPlayer();
@@ -2678,7 +2705,7 @@
         const evt = { status: 'UNSOLD', player: p };
         sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt });
         applyGuestHammer(evt);
-        setTimeout(() => { state.currentIndex++; loadNextPlayer(); }, 1500);
+        setTimeout(() => { state.currentIndex++; loadNextPlayer(); }, 900);
         return;
       }
 
@@ -2711,7 +2738,7 @@
       const evt = { status: 'SOLD', player, teamId: team.id, owner: team.owner, price, viaRTM };
       sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt });
       applyGuestHammer(evt);
-      setTimeout(() => { state.currentIndex++; loadNextPlayer(); }, 1500);
+      setTimeout(() => { state.currentIndex++; loadNextPlayer(); }, 900);
     }
 
     function applyGuestHammer(evt) {
