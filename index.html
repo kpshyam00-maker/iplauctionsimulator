@@ -22,6 +22,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    button, a, input, select { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #timerBar { will-change: width; }
+    #hammerOverlay { will-change: opacity, transform; }
     .glass { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
     .gavel-slam { animation: gavelPop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
     @keyframes gavelPop {
@@ -1161,7 +1164,7 @@
       return 'lobby';
     }
 
-    function saveSession() {
+    function _writeSessionNow() {
       if (!state.role || !state.roomCode) return;
       try {
         const snapshot = {
@@ -1191,6 +1194,16 @@
         };
         localStorage.setItem(SESSION_KEY, JSON.stringify(snapshot));
       } catch (e) {}
+    }
+
+    function saveSession(immediate = false) {
+      if (!state.role || !state.roomCode) return;
+      clearTimeout(state._saveTimer);
+      if (immediate) {
+        _writeSessionNow();
+      } else {
+        state._saveTimer = setTimeout(_writeSessionNow, 450);
+      }
     }
 
     function clearSession() {
@@ -2787,6 +2800,48 @@
       box.appendChild(img);
     }
 
+    async function fetchCricketerThumb(p) {
+      if (!p) return null;
+      if (state.photoCache[p.name]) return state.photoCache[p.name];
+      try {
+        let thumb = null;
+        const slug = encodeURIComponent(p.name.replace(/ /g, '_'));
+        const res1 = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+        if (res1.ok) {
+          const d1 = await res1.json();
+          const desc = ((d1.description || '') + ' ' + (d1.extract || '')).toLowerCase();
+          if (d1.type !== 'disambiguation' && desc.includes('cricket') && d1.thumbnail && d1.thumbnail.source) {
+            thumb = d1.thumbnail.source;
+          }
+        }
+        if (!thumb) {
+          const q = encodeURIComponent(p.name + ' cricketer');
+          const res2 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=300&format=json&origin=*`);
+          if (res2.ok) {
+            const d2 = await res2.json();
+            const pages = d2 && d2.query && d2.query.pages ? Object.values(d2.query.pages) : [];
+            if (pages[0] && pages[0].thumbnail && pages[0].thumbnail.source) {
+              thumb = pages[0].thumbnail.source;
+            }
+          }
+        }
+        state.photoCache[p.name] = thumb || 'NONE';
+        if (thumb) { const img = new Image(); img.src = thumb; }
+        return state.photoCache[p.name];
+      } catch (e) {
+        return 'NONE';
+      }
+    }
+
+    function preloadNextPhotos() {
+      for (let offset = 1; offset <= 2; offset++) {
+        const nextP = state.pool[state.currentIndex + offset];
+        if (nextP && !state.photoCache[nextP.name]) {
+          fetchCricketerThumb(nextP);
+        }
+      }
+    }
+
     async function renderPlayerPhoto(p) {
       const box = document.getElementById('playerAvatar');
       if (!box || !p) return;
@@ -2837,6 +2892,7 @@
       document.getElementById('stagePlayerCounter').textContent = `Player ${state.currentIndex + 1} of ${state.pool.length}`;
 
       renderPlayerPhoto(p);
+      preloadNextPhotos();
       document.getElementById('playerName').textContent = p.name;
       document.getElementById('playerRoleBadge').textContent = p.role;
       document.getElementById('playerNatBadge').textContent = p.nat === 'IND' ? '🇮🇳 IND' : '✈️ OVERSEAS';
@@ -2988,10 +3044,19 @@
         executeHostBid(teamId);
       } else {
         if (!state.hostConn || !state.hostConn.open) {
-          showToast('Reconnecting to Host... tap Bid again in 1s!', 'error');
-          startGuestPeer(state.roomCode, true);
+          reconnectGuestDataChannel(state.roomCode);
+          showToast('Reconnecting to Host... tap Bid again!', 'info');
           return;
         }
+        sfxBid();
+        const padBtns = document.querySelectorAll('#friendsBidPad button');
+        padBtns.forEach(b => {
+          if (b.textContent.includes(teamId)) {
+            b.disabled = true;
+            const subEl = b.querySelector('.text-sm.font-black');
+            if (subEl) subEl.textContent = 'Bidding...';
+          }
+        });
         sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
       }
     }
@@ -4434,9 +4499,11 @@
     });
 
     window.addEventListener('pagehide', () => {
+      saveSession(true);
       try { if (state.peer && !state.peer.destroyed) state.peer.destroy(); } catch (e) {}
     });
     window.addEventListener('beforeunload', () => {
+      saveSession(true);
       try { if (state.peer && !state.peer.destroyed) state.peer.destroy(); } catch (e) {}
     });
 
