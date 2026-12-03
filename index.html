@@ -1670,14 +1670,24 @@
             if (fromConn && fromConn.open) {
               try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId, isSpectator: !!existing.isSpectator }); } catch(e) {}
               try { fromConn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
-              if (getCurrentScreenName() === 'auction') {
+              if (state.auctionClosed || getCurrentScreenName() === 'results') {
+                try { fromConn.send({ type: 'AUCTION_END', teams: state.teams }); } catch(e) {}
+              } else if (getCurrentScreenName() === 'auction') {
                 try {
                   fromConn.send({
                     type: 'AUCTION_START',
                     payload: {
                       mode: state.mode, poolSize: state.poolSize, timerMax: state.timerMax,
                       minSquad: state.minSquad, participants: state.participants,
-                      teams: state.teams, pool: state.pool
+                      poolIds: state.pool.map(p => p.id)
+                    }
+                  });
+                  fromConn.send({
+                    type: 'STATE_SYNC',
+                    payload: {
+                      currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
+                      currentBid: state.currentBid, highestBidder: state.highestBidder,
+                      bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
                     }
                   });
                 } catch(e) {}
@@ -1707,6 +1717,15 @@
             }
           }
 
+          // If auction is live and a team with this exact owner name exists, let them resume their team seamlessly!
+          if (getCurrentScreenName() === 'auction' && chosenTeam === 'UNPICKED' && msg.name) {
+            const matchTeam = Object.values(state.teams).find(t => t.owner && t.owner.toLowerCase() === msg.name.trim().toLowerCase());
+            if (matchTeam) {
+              chosenTeam = matchTeam.id;
+              isSpec = false;
+            }
+          }
+
           state.participants.push({
             name: (msg.name || 'Friend').trim(),
             teamId: chosenTeam,
@@ -1725,6 +1744,26 @@
           if (state.micActive) callAllRoomPeers();
           saveSession();
           sfxBid();
+          if (getCurrentScreenName() === 'auction' && fromConn && fromConn.open) {
+            try {
+              fromConn.send({
+                type: 'AUCTION_START',
+                payload: {
+                  mode: state.mode, poolSize: state.poolSize, timerMax: state.timerMax,
+                  minSquad: state.minSquad, participants: state.participants,
+                  poolIds: state.pool.map(p => p.id)
+                }
+              });
+              fromConn.send({
+                type: 'STATE_SYNC',
+                payload: {
+                  currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
+                  currentBid: state.currentBid, highestBidder: state.highestBidder,
+                  bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
+                }
+              });
+            } catch(e) {}
+          }
           showToast(`${msg.name} joined ${isSpec ? 'as Spectator 👁️' : 'as ' + chosenTeam}!`, 'success');
         } else if (msg.type === 'SELECT_TEAM') {
           let p = state.participants.find(x => x.clientId === msg.clientId);
