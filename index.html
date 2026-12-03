@@ -1315,6 +1315,7 @@
           document.getElementById('roomLinkBox').classList.remove('hidden');
           document.getElementById('hostStartWrap').classList.toggle('hidden', state.role !== 'host');
           document.getElementById('guestWaitBanner').classList.toggle('hidden', state.role !== 'guest');
+          document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${state.roomCode}`;
           setLobbyRoomLocked(true);
           renderWaitingLounge();
         }
@@ -1401,10 +1402,25 @@
     const PEER_CONFIG = {
       debug: 0,
       config: {
+        iceCandidatePoolSize: 2,
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun.cloudflare.com:3478' }
+          { urls: 'stun:stun.cloudflare.com:3478' },
+          {
+            urls: 'turn:openrelay.metered.ca:80',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          },
+          {
+            urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+          }
         ]
       }
     };
@@ -1628,7 +1644,10 @@
     }
 
     function joinFriendRoom() {
-      const code = document.getElementById('inputJoinCode').value.trim().toUpperCase();
+      let rawJoinVal = document.getElementById('inputJoinCode').value.trim();
+      if (rawJoinVal.includes('#room=')) rawJoinVal = rawJoinVal.split('#room=')[1];
+      else if (rawJoinVal.includes('room=')) rawJoinVal = rawJoinVal.split('room=')[1];
+      const code = rawJoinVal.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
       if (code.length < 4) { showToast('Enter a valid Room Code', 'error'); return; }
       state.role = 'guest';
       state.roomCode = code;
@@ -1641,7 +1660,7 @@
       document.getElementById('hostStartWrap').classList.add('hidden');
       document.getElementById('guestWaitBanner').classList.add('hidden');
       document.getElementById('joinStatusText').textContent = '';
-      document.getElementById('connStatusBadge').textContent = `🟢 Room ${code} • Pick your team below!`;
+      document.getElementById('connStatusBadge').textContent = `🟡 Connecting to Host (${code})...`;
 
       setLobbyRoomLocked(true);
       renderWaitingLounge();
@@ -2003,7 +2022,11 @@
             try { state.mediaCalls[hostPid].close(); } catch(e) {}
             delete state.mediaCalls[hostPid];
           }
-          if (state.micActive) callAllRoomPeers();
+          const hostAudio = document.getElementById('audio_' + hostPid);
+          if (hostAudio) hostAudio.remove();
+          if (state.micActive) {
+            setTimeout(() => callAllRoomPeers(), 300);
+          }
         } else if (msg.type === 'HAMMER_EVENT') {
           applyGuestHammer(msg.payload);
         } else if (msg.type === 'AUCTION_END') {
@@ -2865,10 +2888,11 @@
         applyGuestHammer(evt);
         clearTimeout(state.rtmTimeout);
         state.rtmTimeout = setTimeout(() => {
-          if (state.inHammer && state.currentPlayer && state.currentPlayer.id === p.id) {
-            hostFinalizeSale(winner, p, state.currentBid, false);
+          if (state.inHammer && state.currentPlayer && state.currentPlayer.id === p.id && state.highestBidder) {
+            const bidWinner = state.teams[state.highestBidder] || winner;
+            hostFinalizeSale(bidWinner, p, state.currentBid, false);
           }
-        }, 10000);
+        }, 8000);
         return;
       }
 
@@ -2910,7 +2934,7 @@
         document.getElementById('hammerVerdict').textContent = 'RTM OPPORTUNITY!';
         document.getElementById('hammerVerdict').className = 'text-2xl font-black text-purple-300';
         document.getElementById('hammerDetail').textContent = `${evt.winnerId} won ${evt.player.name} for ${fmtCr(evt.price)}. Waiting on ${evt.rtmOwnerId} (${rtmTeam.owner})!`;
-        document.getElementById('hammerTag').textContent = `${rtmTeam.rtm} RTM Card(s) Remaining`;
+        document.getElementById('hammerTag').textContent = `${rtmTeam.rtm} RTM Card(s) • Goes to ${evt.winnerId} in 8s if unused`;
 
         if (state.myTeamId === evt.rtmOwnerId || (state.role === 'host' && rtmTeam.isLocal)) {
           rtmActions.classList.remove('hidden');
@@ -3963,6 +3987,8 @@
     document.getElementById('btnRunSeason').addEventListener('click', simulateSeason);
     document.getElementById('btnPlayAgain').addEventListener('click', () => { clearSession(); location.reload(); });
     function leaveCurrentRoom(fromRemoteClose = false) {
+      const prevHostConn = state.hostConn;
+      const prevPeer = state.peer;
       if (!fromRemoteClose) {
         if (state.role === 'host') {
           sendToAllGuests({ type: 'ROOM_CLOSED' });
@@ -3976,19 +4002,27 @@
       clearTimeout(state.connWatchdog);
       clearTimeout(state.rtmTimeout);
       clearSession();
+      if (state.channel) { try { state.channel.close(); } catch(e) {} state.channel = null; }
+      state.hostConn = null;
+      state.peer = null;
       setTimeout(() => {
-        if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
-        if (state.peer) { try { state.peer.destroy(); } catch(e) {} state.peer = null; }
-      }, 150);
+        if (prevHostConn) { try { prevHostConn.close(); } catch(e) {} }
+        if (prevPeer) { try { prevPeer.destroy(); } catch(e) {} }
+      }, 100);
+
       state.role = null;
       state.roomCode = genRoomCode();
       state.myTeamId = 'CSK';
       state.isSpectator = false;
+      state.inHammer = false;
+      state.paused = false;
       state.participants = [];
       state.teams = {};
       state.guestConns = [];
       state.kickedClientIds = new Set();
       try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
+      document.getElementById('hammerOverlay').classList.add('hidden');
+      document.getElementById('rtmPromptActions').classList.add('hidden');
       clearOldResultsUI();
       setLobbyRoomLocked(false);
       document.getElementById('screenAuction').classList.add('hidden');
