@@ -334,7 +334,7 @@
             <div id="playerSpotlight" class="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800/90 border border-slate-700/80 p-4 sm:p-5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
-                  <div id="playerAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/30 flex items-center justify-center text-3xl sm:text-4xl shadow-inner shrink-0">
+                  <div id="playerAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/40 flex items-center justify-center shadow-lg shrink-0 relative">
                     🏏
                   </div>
                   <div>
@@ -1077,6 +1077,7 @@
       bidEndsAt: 0,
       timerWorker: null,
       wakeLock: null,
+      photoCache: {},
       acceleratedDone: false,
       timerInterval: null,
       joinRetryInterval: null,
@@ -1898,6 +1899,11 @@
           }
         } else if (msg.type === 'BID_REQ') {
           executeHostBid(msg.teamId);
+        } else if (msg.type === 'PAUSE_SYNC') {
+          state.paused = !!msg.paused;
+          if (typeof msg.timer === 'number') state.timer = msg.timer;
+          updateTimerUI();
+          showToast(state.paused ? 'Auction paused by Host' : 'Auction resumed!', 'info');
         } else if (msg.type === 'CHAT_MSG') {
           appendChatMessage(msg);
           sendToAllGuests(msg);
@@ -2478,14 +2484,65 @@
       updateTimerUI();
     }
 
+    function getJerseyAvatarHtml(p) {
+      const teamObj = TEAMS.find(t => t.id === p.prev);
+      const color = teamObj ? teamObj.color : '#f59e0b';
+      const initials = p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const roleEmoji = { BAT: '🏏', BOWL: '🎯', AR: '⚡', WK: '🧤' }[p.role] || '🏏';
+      return `<div class="w-full h-full flex flex-col items-center justify-center relative" style="background:linear-gradient(135deg, ${color}33, #0f172a)">
+        <span class="text-xl sm:text-2xl font-black text-white tracking-tight">${initials}</span>
+        <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-950/70 text-amber-300 font-bold mt-0.5">${roleEmoji} ${p.role}</span>
+      </div>`;
+    }
+
+    async function renderPlayerPhoto(p) {
+      const box = document.getElementById('playerAvatar');
+      if (!box || !p) return;
+      box.innerHTML = getJerseyAvatarHtml(p);
+
+      const cached = state.photoCache[p.name];
+      if (cached === 'NONE') return;
+      if (cached) {
+        const img = document.createElement('img');
+        img.src = cached;
+        img.alt = p.name;
+        img.className = 'w-full h-full object-cover object-top';
+        img.onerror = () => { box.innerHTML = getJerseyAvatarHtml(p); };
+        box.innerHTML = '';
+        box.appendChild(img);
+        return;
+      }
+
+      try {
+        const slug = encodeURIComponent(p.name.replace(/ /g, '_'));
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+        if (!res.ok) { state.photoCache[p.name] = 'NONE'; return; }
+        const data = await res.json();
+        const thumb = data && data.thumbnail && data.thumbnail.source ? data.thumbnail.source : null;
+        if (thumb && state.currentPlayer && state.currentPlayer.id === p.id) {
+          state.photoCache[p.name] = thumb;
+          const img = document.createElement('img');
+          img.src = thumb;
+          img.alt = p.name;
+          img.className = 'w-full h-full object-cover object-top';
+          img.onerror = () => { box.innerHTML = getJerseyAvatarHtml(p); };
+          box.innerHTML = '';
+          box.appendChild(img);
+        } else {
+          state.photoCache[p.name] = thumb || 'NONE';
+        }
+      } catch (e) {
+        state.photoCache[p.name] = 'NONE';
+      }
+    }
+
     function renderStage() {
       const p = state.currentPlayer;
       if (!p) return;
       document.getElementById('stageSetBadge').textContent = p.set;
       document.getElementById('stagePlayerCounter').textContent = `Player ${state.currentIndex + 1} of ${state.pool.length}`;
 
-      const avatars = { BAT: '🏏', BOWL: '🎯', AR: '⚡', WK: '🧤' };
-      document.getElementById('playerAvatar').textContent = avatars[p.role] || '🏏';
+      renderPlayerPhoto(p);
       document.getElementById('playerName').textContent = p.name;
       document.getElementById('playerRoleBadge').textContent = p.role;
       document.getElementById('playerNatBadge').textContent = p.nat === 'IND' ? '🇮🇳 IND' : '✈️ OVERSEAS';
@@ -2822,7 +2879,21 @@
             }
           };
         }
+        setTimeout(() => {
+          if (state.inHammer && document.getElementById('rtmPromptActions').classList.contains('hidden')) {
+            state.inHammer = false;
+            document.getElementById('hammerOverlay').classList.add('hidden');
+            renderFriendsBidPad();
+          }
+        }, 1800);
       } else if (evt.status === 'SOLD') {
+        setTimeout(() => {
+          if (state.inHammer && document.getElementById('rtmPromptActions').classList.contains('hidden')) {
+            state.inHammer = false;
+            document.getElementById('hammerOverlay').classList.add('hidden');
+            renderFriendsBidPad();
+          }
+        }, 1800);
         if (state.role === 'guest' && state.teams[evt.teamId] && !evt.teams) {
           const t = state.teams[evt.teamId];
           if (!t.squad.some(x => x.id === evt.player.id)) {
@@ -3661,11 +3732,15 @@
     });
     document.getElementById('btnPauseAuction').addEventListener('click', () => {
       state.paused = !state.paused;
+      if (!state.paused && state.timer > 0) {
+        state.bidEndsAt = Date.now() + state.timer * 1000;
+      }
       const btn = document.getElementById('btnPauseAuction');
       btn.innerHTML = state.paused
         ? '<i data-lucide="play" class="w-3.5 h-3.5"></i> <span>Resume</span>'
         : '<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause</span>';
       if (window.lucide) lucide.createIcons();
+      sendToAllGuests({ type: 'PAUSE_SYNC', paused: state.paused, timer: state.timer });
     });
 
     async function keepScreenAwake() {
@@ -3712,6 +3787,34 @@
 
     document.addEventListener('visibilitychange', handleAppResume);
     window.addEventListener('focus', handleAppResume);
+
+    window.addEventListener('offline', () => {
+      const badge = document.getElementById('connStatusBadge');
+      if (badge) badge.textContent = '🔴 Network offline — waiting to reconnect...';
+      showToast('Network lost! Waiting for internet...', 'error');
+    });
+
+    window.addEventListener('online', () => {
+      if (!state.role || !state.roomCode) return;
+      showToast('Back online! Reconnecting...', 'success');
+      if (!state.peer || state.peer.destroyed) {
+        if (state.role === 'host') startHostPeer(state.roomCode, true);
+        else startGuestPeer(state.roomCode, true);
+        return;
+      }
+      if (state.peer.disconnected) {
+        try { state.peer.reconnect(); } catch(e) {}
+      }
+      setTimeout(() => {
+        if (state.role === 'guest') {
+          if (!state.hostConn || !state.hostConn.open) reconnectGuestDataChannel(state.roomCode);
+          else sendToHost({ type: 'REQUEST_RESYNC' });
+        } else if (state.role === 'host') {
+          document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
+          if (getCurrentScreenName() === 'auction') broadcastStateSync();
+        }
+      }, 400);
+    });
 
     document.getElementById('btnCloseAuctionHost').addEventListener('click', hostCloseAuctionNow);
     document.getElementById('btnAutoFinish').addEventListener('click', autoCompleteAuction);
