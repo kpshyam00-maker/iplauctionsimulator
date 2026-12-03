@@ -1084,6 +1084,7 @@
       hostLostSince: 0,
       promotingHost: false,
       promoteRetries: 0,
+      hostRetryCount: 0,
       soldUnsoldSubTab: 'sold',
       currentIndex: 0,
       currentPlayer: null,
@@ -1466,17 +1467,20 @@
         } else if (state.role === 'guest') {
           const connDead = !state.hostConn || !state.hostConn.open;
           const tickAge = Date.now() - (state.lastTickAt || 0);
-          const staleTick = tickAge > 6000;
-          if (connDead || (screen === 'auction' && staleTick)) {
+          const staleTick = tickAge > 4000;
+          if (connDead || staleTick) {
             if (!state.hostLostSince) state.hostLostSince = Date.now();
-            if (connDead) reconnectGuestDataChannel(state.roomCode);
-            else sendToHost({ type: 'REQUEST_RESYNC' });
+            if (connDead || tickAge > 5500) {
+              reconnectGuestDataChannel(state.roomCode);
+            } else {
+              sendToHost({ type: 'REQUEST_RESYNC' });
+            }
 
             const lostMs = Date.now() - state.hostLostSince;
             const hostCid = state.participants[0] ? state.participants[0].clientId : null;
             const guestCandidates = (state.participants || []).filter(p => p.clientId !== hostCid);
             const myRank = guestCandidates.findIndex(p => p.clientId === state.clientId);
-            const electDelay = 7000 + (myRank >= 0 ? myRank : 0) * 3000;
+            const electDelay = 9500 + (myRank >= 0 ? myRank : 0) * 3500;
             if (lostMs >= electDelay) {
               promoteSelfToHost('Host unreachable — continuing live!', null);
               return;
@@ -1610,6 +1614,7 @@
           state.peer.on('call', (call) => handleIncomingVoiceCall(call));
           state.peer.on('open', () => {
             state.promotingHost = false;
+            state.hostRetryCount = 0;
             document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
             if (!isRestore) {
               showToast(`Room ${code} is live!`, 'success');
@@ -1655,15 +1660,16 @@
           state.peer.on('error', (err) => {
             if (err && err.type === 'peer-unavailable') return;
             if (err && err.type === 'unavailable-id') {
-              if (state.promotingHost && state.promoteRetries < 6) {
-                state.promoteRetries++;
+              if ((state.promotingHost || isRestore) && state.hostRetryCount < 4) {
+                state.hostRetryCount++;
+                document.getElementById('connStatusBadge').textContent = '🟡 Reclaiming Host room...';
                 setTimeout(() => {
-                  if (state.role === 'host' && state.promotingHost) startHostPeer(code, true);
-                }, 1500);
+                  if (state.role === 'host') startHostPeer(code, true);
+                }, 1300);
                 return;
               }
-              // Another friend already took over as Host while we were away -> rejoin as Guest!
               state.promotingHost = false;
+              state.hostRetryCount = 0;
               state.role = 'guest';
               syncRoleControlsUI();
               startGuestPeer(code, true);
@@ -1707,10 +1713,20 @@
     }
 
     function reconnectGuestDataChannel(code) {
-      if (!state.peer || state.peer.destroyed || !state.peer.id) return false;
-      if (state._reconnectingData && Date.now() - state._reconnectingData < 2000) return false;
+      if (!state.peer || state.peer.destroyed) {
+        startGuestPeer(code, true);
+        return false;
+      }
+      if (state.peer.disconnected) {
+        try { state.peer.reconnect(); } catch(e) {}
+      }
+      if (!state.peer.id) return false;
+      if (state._reconnectingData && Date.now() - state._reconnectingData < 1800) return false;
       state._reconnectingData = Date.now();
       try {
+        if (state.hostConn) {
+          try { state.hostConn.close(); } catch(e) {}
+        }
         const conn = state.peer.connect('iplpro-' + code, { reliable: true, serialization: 'json' });
         state.hostConn = conn;
         conn.on('open', () => {
@@ -3791,8 +3807,8 @@
         box.appendChild(audio);
       }
       audio.srcObject = stream;
-      audio.muted = false;
-      audio.volume = 1.0;
+      audio.muted = !state.soundOn;
+      audio.volume = state.soundOn ? 1.0 : 0.0;
       const playPromise = audio.play();
       if (playPromise && playPromise.catch) playPromise.catch(() => {});
       updateVoiceCount();
@@ -4368,6 +4384,21 @@
 
     document.getElementById('btnSound').addEventListener('click', () => {
       state.soundOn = !state.soundOn;
+      document.querySelectorAll('#voiceAudioContainer audio').forEach(a => {
+        a.muted = !state.soundOn;
+        a.volume = state.soundOn ? 1.0 : 0.0;
+        if (state.soundOn) {
+          const p = a.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+      });
+      if (audioCtx) {
+        if (!state.soundOn && audioCtx.state === 'running') {
+          audioCtx.suspend().catch(() => {});
+        } else if (state.soundOn && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
       document.getElementById('btnSound').innerHTML = state.soundOn
         ? '<i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i><span class="hidden md:inline">Sound On</span>'
         : '<i data-lucide="volume-x" class="w-4 h-4 text-slate-500"></i><span class="hidden md:inline">Muted</span>';
@@ -4400,6 +4431,13 @@
       } else if (e.key.toLowerCase() === 's' && state.role === 'host' && !state.inHammer) {
         triggerHammer();
       }
+    });
+
+    window.addEventListener('pagehide', () => {
+      try { if (state.peer && !state.peer.destroyed) state.peer.destroy(); } catch (e) {}
+    });
+    window.addEventListener('beforeunload', () => {
+      try { if (state.peer && !state.peer.destroyed) state.peer.destroy(); } catch (e) {}
     });
 
     window.addEventListener('DOMContentLoaded', () => {
