@@ -1236,6 +1236,9 @@
           role: s.role,
           myName: s.myName,
           myTeamId: s.myTeamId,
+          isSpectator: !!s.isSpectator || s.myTeamId === 'SPEC',
+          inHammer: false,
+          paused: false,
           clientId: s.clientId || state.clientId,
           mode: s.mode,
           poolSize: s.poolSize,
@@ -1525,7 +1528,9 @@
                 const sendJoin = () => {
                   if (conn.open) {
                   conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
-                  if (getCurrentScreenName() === 'auction') conn.send({ type: 'REQUEST_RESYNC' });
+                  if (getCurrentScreenName() === 'auction') {
+                    setTimeout(() => { if (conn.open) conn.send({ type: 'REQUEST_RESYNC' }); }, 150);
+                  }
                 }
                 };
                 sendJoin();
@@ -2402,6 +2407,7 @@
       if (bidChanged || hammerChanged) {
         updateBidDisplay();
         renderFriendsBidPad();
+        saveSession();
       }
       updateTimerUI();
     }
@@ -2447,6 +2453,7 @@
       const label = document.getElementById('bidStatusLabel');
       const warBadge = document.getElementById('biddingWarBadge');
 
+      const t = state.highestBidder ? state.teams[state.highestBidder] : null;
       if (!state.highestBidder) {
         label.textContent = 'Opening Base Price';
         badge.textContent = 'No Bids Yet';
@@ -2454,11 +2461,11 @@
         badge.style.backgroundColor = '';
         warBadge.classList.add('hidden');
       } else {
-        const t = state.teams[state.highestBidder];
+        const baseT = t || TEAMS.find(x => x.id === state.highestBidder);
         label.textContent = `Highest Bid (${state.bidCount} bids)`;
-        badge.textContent = `${t.id} • ${t.owner}`;
+        badge.textContent = t ? `${t.id} • ${t.owner}` : state.highestBidder;
         badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black text-slate-950';
-        badge.style.backgroundColor = t.color;
+        badge.style.backgroundColor = baseT ? baseT.color : '#facc15';
         if (state.bidCount >= 6) warBadge.classList.remove('hidden');
         else warBadge.classList.add('hidden');
       }
