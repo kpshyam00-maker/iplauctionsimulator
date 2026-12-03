@@ -1081,6 +1081,9 @@
       soldLog: [],
       rtmPending: null,
       rtmResolved: false,
+      hostLostSince: 0,
+      promotingHost: false,
+      promoteRetries: 0,
       soldUnsoldSubTab: 'sold',
       currentIndex: 0,
       currentPlayer: null,
@@ -1434,7 +1437,7 @@
       if (locked) {
         document.getElementById('activeRoleLabel').textContent = state.role === 'host' ? 'Host • Room Live' : 'Joined Friend Room';
         document.getElementById('activeRoomInfoText').textContent = `Room ${state.roomCode} • ${state.myTeamId} (${state.myName})`;
-        document.getElementById('btnLeaveRoomLobby').textContent = state.role === 'host' ? 'Close Room' : 'Leave Room';
+        document.getElementById('btnLeaveRoomLobby').textContent = 'Leave Room';
         document.getElementById('inputEditMyName').value = state.myName;
       }
     }
@@ -1447,20 +1450,154 @@
         if (state.role === 'host') {
           if (screen === 'lobby' && state.guestConns.some(c => c && c.open)) {
             sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
-          } else if (screen === 'auction' && !state.paused && !state.inHammer && state.bidEndsAt > 0 && Date.now() > state.bidEndsAt + 1200) {
-            triggerHammer();
+          } else if (screen === 'auction') {
+            if (!state.paused && !state.inHammer && state.bidEndsAt > 0 && Date.now() > state.bidEndsAt + 1200) {
+              triggerHammer();
+            } else if ((state.paused || state.inHammer) && state.guestConns.some(c => c && c.open)) {
+              sendToAllGuests({
+                type: 'HEARTBEAT',
+                paused: state.paused,
+                inHammer: state.inHammer,
+                participants: state.participants,
+                currentIndex: state.currentIndex
+              });
+            }
           }
         } else if (state.role === 'guest') {
-          if (!state.hostConn || !state.hostConn.open) {
-            reconnectGuestDataChannel(state.roomCode);
-            return;
-          }
-          const staleTick = (Date.now() - state.lastTickAt) > 3500;
-          if (!state.inHammer && (screen === 'lobby' || (screen === 'auction' && staleTick))) {
-            sendToHost({ type: 'REQUEST_RESYNC' });
+          const connDead = !state.hostConn || !state.hostConn.open;
+          const tickAge = Date.now() - (state.lastTickAt || 0);
+          const staleTick = tickAge > 6000;
+          if (connDead || (screen === 'auction' && staleTick)) {
+            if (!state.hostLostSince) state.hostLostSince = Date.now();
+            if (connDead) reconnectGuestDataChannel(state.roomCode);
+            else sendToHost({ type: 'REQUEST_RESYNC' });
+
+            const lostMs = Date.now() - state.hostLostSince;
+            const hostCid = state.participants[0] ? state.participants[0].clientId : null;
+            const guestCandidates = (state.participants || []).filter(p => p.clientId !== hostCid);
+            const myRank = guestCandidates.findIndex(p => p.clientId === state.clientId);
+            const electDelay = 7000 + (myRank >= 0 ? myRank : 0) * 3000;
+            if (lostMs >= electDelay) {
+              promoteSelfToHost('Host unreachable — continuing live!', null);
+              return;
+            }
+          } else {
+            state.hostLostSince = 0;
+            if (screen === 'lobby') {
+              sendToHost({ type: 'REQUEST_RESYNC' });
+            }
           }
         }
-      }, 4000);
+      }, 2500);
+    }
+
+    function syncRoleControlsUI() {
+      const isHost = state.role === 'host';
+      const screen = getCurrentScreenName();
+      if (screen === 'lobby') {
+        document.getElementById('hostStartWrap')?.classList.toggle('hidden', !isHost);
+        document.getElementById('guestWaitBanner')?.classList.toggle('hidden', isHost);
+        setLobbyRoomLocked(true);
+        renderWaitingLounge();
+      } else if (screen === 'auction') {
+        document.getElementById('hostHammerSkipWrap')?.classList.toggle('hidden', !isHost);
+        document.getElementById('btnPauseAuction')?.classList.toggle('hidden', !isHost);
+        document.getElementById('hostEndControls')?.classList.toggle('hidden', !isHost);
+        const btnReset = document.getElementById('btnResetGame');
+        if (btnReset) {
+          btnReset.innerHTML = '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    function promoteSelfToHost(reason, snapshot = null) {
+      if (state.role === 'host') return;
+      state.role = 'host';
+      state.hostLostSince = 0;
+      state.promotingHost = true;
+      state.promoteRetries = 0;
+      clearInterval(state.joinRetryInterval);
+      clearTimeout(state.connWatchdog);
+      if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
+
+      if (snapshot) {
+        state.mode = snapshot.mode || state.mode;
+        state.poolSize = snapshot.poolSize || state.poolSize;
+        state.timerMax = snapshot.timerMax || state.timerMax;
+        state.minSquad = snapshot.minSquad || state.minSquad;
+        if (snapshot.teams) state.teams = snapshot.teams;
+        if (Array.isArray(snapshot.poolIds)) {
+          const byId = {};
+          RAW_PLAYERS.forEach(p => { byId[p.id] = p; });
+          state.pool = snapshot.poolIds.map(id => byId[id]).filter(Boolean);
+        }
+        if (Array.isArray(snapshot.unsoldPool)) state.unsoldPool = snapshot.unsoldPool;
+        if (typeof snapshot.acceleratedDone === 'boolean') state.acceleratedDone = snapshot.acceleratedDone;
+        if (typeof snapshot.currentIndex === 'number') state.currentIndex = snapshot.currentIndex;
+        if (snapshot.currentPlayer) state.currentPlayer = snapshot.currentPlayer;
+        if (typeof snapshot.currentBid === 'number') state.currentBid = snapshot.currentBid;
+        state.highestBidder = snapshot.highestBidder || null;
+        state.bidCount = snapshot.bidCount || 0;
+        state.timer = typeof snapshot.timer === 'number' ? snapshot.timer : state.timerMax;
+        state.paused = !!snapshot.paused;
+        state.inHammer = !!snapshot.inHammer;
+        state.rtmPending = snapshot.rtmPending || null;
+        state.rtmResolved = false;
+      } else {
+        // Remove unreachable old host (index 0) and move self to index 0
+        const me = (state.participants || []).find(p => p.clientId === state.clientId) || {
+          name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'iplpro-' + state.roomCode, clientId: state.clientId, isSpectator: state.isSpectator
+        };
+        const rest = (state.participants || []).slice(1).filter(p => p.clientId !== state.clientId);
+        me.isLocal = true;
+        me.peerId = 'iplpro-' + state.roomCode;
+        state.participants = [me, ...rest];
+      }
+
+      if (state.participants.length > 0 && state.participants[0].clientId !== state.clientId) {
+        const me = state.participants.find(p => p.clientId === state.clientId);
+        if (me) {
+          me.isLocal = true;
+          me.peerId = 'iplpro-' + state.roomCode;
+          state.participants = [me, ...state.participants.filter(p => p.clientId !== state.clientId)];
+        }
+      }
+
+      syncRoleControlsUI();
+      showToast(`👑 ${reason}`, 'info');
+      addFeed(`<span class="text-amber-300 font-bold">👑 ${state.myName} took over as Host — auction continues live!</span>`);
+
+      if (getCurrentScreenName() === 'auction') {
+        if (state.inHammer) {
+          if (state.rtmPending) {
+            sendToAllGuests({ type: 'HAMMER_EVENT', payload: state.rtmPending });
+            clearTimeout(state.rtmTimeout);
+            state.rtmTimeout = setTimeout(() => {
+              if (!state.rtmResolved && state.currentPlayer && state.rtmPending && state.currentPlayer.id === state.rtmPending.player.id) {
+                state.rtmResolved = true;
+                const bidWinner = state.teams[state.highestBidder] || state.teams[state.rtmPending.winnerId];
+                state.rtmPending = null;
+                hostFinalizeSale(bidWinner, state.currentPlayer, state.currentBid, false);
+              }
+            }, 6000);
+          } else {
+            state.inHammer = false;
+            document.getElementById('hammerOverlay').classList.add('hidden');
+            state.currentIndex++;
+            loadNextPlayer();
+          }
+        } else {
+          state.bidEndsAt = Date.now() + Math.max(3, state.timer || state.timerMax) * 1000;
+          if (!state.paused) startTimer();
+          renderStage();
+          updateHUD();
+          updateRightTabs();
+        }
+      }
+
+      saveSession();
+      startHostPeer(state.roomCode, true);
     }
 
     function startHostPeer(code, isRestore = false) {
@@ -1472,6 +1609,7 @@
           state.peer = new Peer('iplpro-' + code, PEER_CONFIG);
           state.peer.on('call', (call) => handleIncomingVoiceCall(call));
           state.peer.on('open', () => {
+            state.promotingHost = false;
             document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
             if (!isRestore) {
               showToast(`Room ${code} is live!`, 'success');
@@ -1493,9 +1631,14 @@
                     payload: {
                       currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
                       currentBid: state.currentBid, highestBidder: state.highestBidder,
-                      bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
+                      bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer,
+                      participants: state.participants, unsoldPool: state.unsoldPool,
+                      acceleratedDone: state.acceleratedDone, paused: state.paused
                     }
                   });
+                  if (state.inHammer && state.rtmPending) {
+                    conn.send({ type: 'HAMMER_EVENT', payload: state.rtmPending });
+                  }
                 }
               } catch(e) {}
             });
@@ -1509,11 +1652,23 @@
           state.peer.on('disconnected', () => {
             try { if (state.peer && !state.peer.destroyed) state.peer.reconnect(); } catch(e) {}
           });
-          state.peer.on('disconnected', () => {
-            try { if (state.peer && !state.peer.destroyed) state.peer.reconnect(); } catch(e) {}
-          });
           state.peer.on('error', (err) => {
             if (err && err.type === 'peer-unavailable') return;
+            if (err && err.type === 'unavailable-id') {
+              if (state.promotingHost && state.promoteRetries < 6) {
+                state.promoteRetries++;
+                setTimeout(() => {
+                  if (state.role === 'host' && state.promotingHost) startHostPeer(code, true);
+                }, 1500);
+                return;
+              }
+              // Another friend already took over as Host while we were away -> rejoin as Guest!
+              state.promotingHost = false;
+              state.role = 'guest';
+              syncRoleControlsUI();
+              startGuestPeer(code, true);
+              return;
+            }
             document.getElementById('connStatusBadge').textContent = '🟡 Connection notice: ' + (err.type || 'offline');
           });
         } catch (e) {
@@ -1553,6 +1708,8 @@
 
     function reconnectGuestDataChannel(code) {
       if (!state.peer || state.peer.destroyed || !state.peer.id) return false;
+      if (state._reconnectingData && Date.now() - state._reconnectingData < 2000) return false;
+      state._reconnectingData = Date.now();
       try {
         const conn = state.peer.connect('iplpro-' + code, { reliable: true, serialization: 'json' });
         state.hostConn = conn;
@@ -1868,6 +2025,14 @@
             renderWaitingLounge();
           } else if (leaver && state.teams[leaver.teamId]) {
             addFeed(`<span class="text-slate-400">${leaver.name} (${leaver.teamId}) left the room.</span>`);
+            if (state.inHammer && state.rtmPending && !state.rtmResolved && state.rtmPending.rtmOwnerId === leaver.teamId) {
+              state.rtmResolved = true;
+              const bidWinner = state.teams[state.rtmPending.winnerId] || state.teams[state.highestBidder];
+              const pObj = state.rtmPending.player || state.currentPlayer;
+              const pPrice = state.rtmPending.price || state.currentBid;
+              state.rtmPending = null;
+              hostFinalizeSale(bidWinner, pObj, pPrice, false);
+            }
           }
           saveSession();
         } else if (msg.type === 'MID_JOIN_TEAM') {
@@ -1936,7 +2101,9 @@
               payload: {
                 currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
                 currentBid: state.currentBid, highestBidder: state.highestBidder,
-                bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer
+                bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer,
+                participants: state.participants, unsoldPool: state.unsoldPool,
+                acceleratedDone: state.acceleratedDone, paused: state.paused
               }
             };
             if (fromConn && fromConn.open) {
@@ -2057,6 +2224,22 @@
           if (!document.getElementById('screenResults').classList.contains('hidden')) {
             renderAllRankings();
             renderXIBuilder();
+          }
+        } else if (msg.type === 'HEARTBEAT') {
+          state.lastTickAt = Date.now();
+          state.hostLostSince = 0;
+          if (Array.isArray(msg.participants)) state.participants = msg.participants;
+          if (typeof msg.paused === 'boolean') state.paused = msg.paused;
+        } else if (msg.type === 'HOST_HANDOFF') {
+          state.lastTickAt = Date.now();
+          state.hostLostSince = 0;
+          if (Array.isArray(msg.participants)) state.participants = msg.participants;
+          if (msg.newHostClientId === state.clientId) {
+            promoteSelfToHost('Previous Host left — you are now Host!', msg.stateSnapshot);
+          } else {
+            showToast('👑 New Host took over — room stays live!', 'info');
+            if (state.hostConn) { try { state.hostConn.close(); } catch(e) {} state.hostConn = null; }
+            setTimeout(() => reconnectGuestDataChannel(state.roomCode), 800);
           }
         } else if (msg.type === 'ROOM_CLOSED') {
           leaveCurrentRoom(true);
@@ -2422,7 +2605,7 @@
       document.getElementById('screenResults').classList.add('hidden');
       document.getElementById('screenAuction').classList.remove('hidden');
       document.getElementById('btnResetGame').classList.remove('hidden');
-      document.getElementById('btnResetGame').innerHTML = state.role === 'host' ? '<i data-lucide="power" class="w-3.5 h-3.5"></i><span>Close Room</span>' : '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
+      document.getElementById('btnResetGame').innerHTML = '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
       if (window.lucide) lucide.createIcons();
       document.getElementById('hudRoomCode').textContent = state.roomCode;
       document.getElementById('auctionFeed').innerHTML = '';
@@ -2504,6 +2687,11 @@
 
     function applyGuestStateSync(payload) {
       state.lastTickAt = Date.now();
+      state.hostLostSince = 0;
+      if (Array.isArray(payload.participants)) state.participants = payload.participants;
+      if (Array.isArray(payload.unsoldPool)) state.unsoldPool = payload.unsoldPool;
+      if (typeof payload.acceleratedDone === 'boolean') state.acceleratedDone = payload.acceleratedDone;
+      if (typeof payload.paused === 'boolean') state.paused = payload.paused;
       if (getCurrentScreenName() === 'lobby') {
         enterAuctionScreen();
       }
@@ -2525,6 +2713,9 @@
 
     function applyGuestTick(t) {
       state.lastTickAt = Date.now();
+      state.hostLostSince = 0;
+      if (Array.isArray(t.participants)) state.participants = t.participants;
+      if (typeof t.paused === 'boolean') state.paused = t.paused;
       if (t.auctionClosed) {
         finishAuction();
         return;
@@ -2841,6 +3032,8 @@
           bidCount: state.bidCount,
           currentIndex: state.currentIndex,
           inHammer: state.inHammer,
+          paused: state.paused,
+          participants: state.participants,
           auctionClosed: state.auctionClosed
         });
         if (state.timer <= 0) triggerHammer();
@@ -4024,7 +4217,38 @@
       const prevPeer = state.peer;
       if (!fromRemoteClose) {
         if (state.role === 'host') {
-          sendToAllGuests({ type: 'ROOM_CLOSED' });
+          const otherGuests = (state.participants || []).filter(p => p.clientId !== state.clientId);
+          if (otherGuests.length > 0) {
+            const nextHost = otherGuests[0];
+            const nextParticipants = state.participants.filter(p => p.clientId !== state.clientId);
+            sendToAllGuests({
+              type: 'HOST_HANDOFF',
+              newHostClientId: nextHost.clientId,
+              participants: nextParticipants,
+              screen: getCurrentScreenName(),
+              stateSnapshot: {
+                mode: state.mode,
+                poolSize: state.poolSize,
+                timerMax: state.timerMax,
+                minSquad: state.minSquad,
+                teams: state.teams,
+                poolIds: state.pool.map(p => p.id),
+                unsoldPool: state.unsoldPool,
+                acceleratedDone: state.acceleratedDone,
+                currentIndex: state.currentIndex,
+                currentPlayer: state.currentPlayer,
+                currentBid: state.currentBid,
+                highestBidder: state.highestBidder,
+                bidCount: state.bidCount,
+                timer: state.timer,
+                paused: state.paused,
+                inHammer: state.inHammer,
+                rtmPending: state.rtmPending
+              }
+            });
+          } else {
+            sendToAllGuests({ type: 'ROOM_CLOSED' });
+          }
         } else if (state.role === 'guest') {
           sendToHost({ type: 'LEAVE_ROOM', clientId: state.clientId });
         }
