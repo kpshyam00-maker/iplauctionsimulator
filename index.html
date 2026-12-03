@@ -368,6 +368,9 @@
                 </div>
               </div>
 
+              <!-- Compact Purse Left above each team next to Bid -->
+              <div id="liveTeamsPurseBar" class="flex flex-wrap gap-1.5"></div>
+
               <!-- Your Device Bid Button (and any local same-device players) -->
               <div id="friendsBidPad" class="flex flex-wrap gap-2"></div>
             </div>
@@ -2948,7 +2951,26 @@
       }
     }
 
+    function renderLiveTeamsPurseBar() {
+      const bar = document.getElementById('liveTeamsPurseBar');
+      if (!bar) return;
+      const teams = Object.values(state.teams || {});
+      if (teams.length === 0) { bar.innerHTML = ''; return; }
+      bar.innerHTML = teams.map(t => {
+        const isLead = state.highestBidder === t.id;
+        const isMine = t.id === state.myTeamId;
+        const cls = isLead
+          ? 'bg-emerald-500/20 border-emerald-400/70'
+          : (isMine ? 'bg-amber-500/10 border-amber-400/50' : 'bg-slate-900/80 border-slate-800');
+        return `<div class="px-2 py-1 rounded-lg border ${cls} text-center leading-tight min-w-[54px]">
+          <div class="text-[10px] font-bold text-emerald-300">${fmtCr(t.purse)}</div>
+          <div class="text-[10px] font-black text-white">${t.id}</div>
+        </div>`;
+      }).join('');
+    }
+
     function renderFriendsBidPad() {
+      renderLiveTeamsPurseBar();
       const pad = document.getElementById('friendsBidPad');
       const p = state.currentPlayer;
       if (!pad || !p) return;
