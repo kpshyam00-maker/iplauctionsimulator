@@ -278,38 +278,6 @@
 
     <!-- ==================== AUCTION ROOM SCREEN ==================== -->
     <section id="screenAuction" class="hidden space-y-4">
-      <!-- Top Room Status Strip -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div class="text-[11px] text-slate-400 font-medium">Private Room</div>
-            <div id="hudRoomCode" class="text-lg font-black tracking-wider text-amber-400">IPL7X2</div>
-          </div>
-          <i data-lucide="lock" class="w-5 h-5 text-amber-400/70"></i>
-        </div>
-        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div class="text-[11px] text-slate-400 font-medium">Viewing Team Purse</div>
-            <div id="hudPurse" class="text-lg font-black text-emerald-400">₹120.00 Cr</div>
-          </div>
-          <i data-lucide="wallet" class="w-5 h-5 text-emerald-400/70"></i>
-        </div>
-        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div class="text-[11px] text-slate-400 font-medium">Squad / Overseas</div>
-            <div id="hudSquad" class="text-lg font-black text-white">0 / 18 <span class="text-xs text-sky-400 font-bold">(0 OS)</span></div>
-          </div>
-          <i data-lucide="users" class="w-5 h-5 text-sky-400/70"></i>
-        </div>
-        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div class="text-[11px] text-slate-400 font-medium">RTM &amp; Max Bid</div>
-            <div id="hudMeta" class="text-sm sm:text-base font-black text-purple-300">2 RTM • CSK</div>
-          </div>
-          <i data-lucide="sparkles" class="w-5 h-5 text-purple-400/70"></i>
-        </div>
-      </div>
-
       <!-- Main Auction Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
@@ -334,7 +302,7 @@
             <div id="playerSpotlight" class="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800/90 border border-slate-700/80 p-4 sm:p-5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
-                  <div id="playerAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/40 flex items-center justify-center shadow-lg shrink-0 relative">
+                  <div id="playerAvatar" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/40 flex items-center justify-center shadow-lg shrink-0 relative">
                     🏏
                   </div>
                   <div>
@@ -387,9 +355,14 @@
                     <span id="currentBidderBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">No Bids Yet</span>
                   </div>
                 </div>
-                <button id="btnFastHammer" class="px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-500/30 transition" title="Hammer now / Skip unsold">
-                  ⚡ Hammer / Skip (S)
-                </button>
+                <div id="hostHammerSkipWrap" class="flex items-center gap-1.5">
+                  <button id="btnHostHammer" type="button" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-35 disabled:cursor-not-allowed text-emerald-300 font-black text-xs border border-emerald-500/40 transition" title="Sell to highest bidder now">
+                    🔨 Hammer
+                  </button>
+                  <button id="btnHostSkip" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-500/30 transition" title="Skip player (Unsold)">
+                    ⏭️ Skip (S)
+                  </button>
+                </div>
               </div>
 
               <!-- Your Device Bid Button (and any local same-device players) -->
@@ -425,10 +398,11 @@
 
         <!-- RIGHT: Tabs for Teams, My Squad, Upcoming Pool (5 cols) -->
         <div class="lg:col-span-5 glass rounded-2xl p-4 flex flex-col h-[540px]">
-          <div class="flex gap-1.5 bg-slate-900/90 p-1 rounded-xl mb-3 shrink-0">
-            <button data-tab="squad" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">Squads</button>
-            <button data-tab="teams" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">Room Purses</button>
-            <button data-tab="pool" class="right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">Player Pool</button>
+          <div class="flex gap-1 bg-slate-900/90 p-1 rounded-xl mb-3 shrink-0">
+            <button data-tab="squad" class="right-tab flex-1 py-2 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 transition">Squads</button>
+            <button data-tab="teams" class="right-tab flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Purses</button>
+            <button data-tab="soldunsold" class="right-tab flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Sold/Unsold</button>
+            <button data-tab="pool" class="right-tab flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition">Pool</button>
           </div>
 
           <!-- Tab 1: Squads -->
@@ -478,6 +452,15 @@
             <div id="poolList" class="flex-1 overflow-y-auto space-y-1.5 pr-1"></div>
           </div>
 
+          <!-- Tab 4: Sold & Unsold Separate Lists -->
+          <div id="tabSoldUnsold" class="hidden flex-1 flex flex-col overflow-hidden space-y-2">
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" id="btnFilterSoldList" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-emerald-500/20 border border-emerald-400 text-emerald-300">Sold (<span id="countSoldTab">0</span>)</button>
+              <button type="button" id="btnFilterUnsoldList" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300">Unsold (<span id="countUnsoldTab">0</span>)</button>
+            </div>
+            <div id="soldUnsoldList" class="flex-1 overflow-y-auto space-y-1.5 pr-1"></div>
+          </div>
+
           <!-- Host Close Auction / Auto-Fill Buttons -->
           <div id="hostEndControls" class="pt-3 mt-2 border-t border-slate-800 flex items-center gap-2 shrink-0">
             <button id="btnCloseAuctionHost" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-black text-xs transition flex items-center justify-center gap-1.5">
@@ -489,6 +472,39 @@
           </div>
         </div>
       </div>
+
+      <!-- Top Room Status Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 font-medium">Private Room</div>
+            <div id="hudRoomCode" class="text-lg font-black tracking-wider text-amber-400">IPL7X2</div>
+          </div>
+          <i data-lucide="lock" class="w-5 h-5 text-amber-400/70"></i>
+        </div>
+        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 font-medium">Viewing Team Purse</div>
+            <div id="hudPurse" class="text-lg font-black text-emerald-400">₹120.00 Cr</div>
+          </div>
+          <i data-lucide="wallet" class="w-5 h-5 text-emerald-400/70"></i>
+        </div>
+        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 font-medium">Squad / Overseas</div>
+            <div id="hudSquad" class="text-lg font-black text-white">0 / 18 <span class="text-xs text-sky-400 font-bold">(0 OS)</span></div>
+          </div>
+          <i data-lucide="users" class="w-5 h-5 text-sky-400/70"></i>
+        </div>
+        <div class="glass rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 font-medium">RTM &amp; Max Bid</div>
+            <div id="hudMeta" class="text-sm sm:text-base font-black text-purple-300">2 RTM • CSK</div>
+          </div>
+          <i data-lucide="sparkles" class="w-5 h-5 text-purple-400/70"></i>
+        </div>
+      </div>
+
     </section>
 
     <!-- ==================== POST-AUCTION RESULTS, MAIN 11 + IMPACT & RANKINGS ==================== -->
@@ -545,6 +561,7 @@
             <button type="button" data-ranktab="draft" class="rank-tab flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">Draft Rank (1–10)</button>
             <button type="button" data-ranktab="xi" class="rank-tab flex-1 py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white">Main 11 + Impact (1–10)</button>
             <button type="button" data-ranktab="season" class="rank-tab flex-1 py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white">Season Table</button>
+            <button type="button" data-ranktab="soldunsold" class="rank-tab flex-1 py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white">Sold / Unsold</button>
           </div>
 
           <div class="overflow-x-auto">
@@ -1061,6 +1078,8 @@
       teams: {},
       pool: [],
       unsoldPool: [],
+      soldLog: [],
+      soldUnsoldSubTab: 'sold',
       currentIndex: 0,
       currentPlayer: null,
       currentBid: 0,
@@ -1154,7 +1173,7 @@
           participants: state.participants,
           viewingTeamId: state.viewingTeamId,
           teams: state.teams,
-          pool: state.pool,
+          poolIds: state.pool.map(p => p.id),
           unsoldPool: state.unsoldPool,
           currentIndex: state.currentIndex,
           currentPlayer: state.currentPlayer,
@@ -1211,6 +1230,8 @@
 
     function clearOldResultsUI() {
       lastSeasonResults = null;
+      state.soldLog = [];
+      state.unsoldPool = [];
       state.auctionClosed = false;
       document.getElementById('championBanner').classList.add('hidden');
       document.getElementById('standingsBody').innerHTML = '';
@@ -1248,7 +1269,7 @@
           participants: s.participants || [],
           viewingTeamId: s.viewingTeamId || s.myTeamId,
           teams: s.teams || {},
-          pool: s.pool || [],
+          pool: Array.isArray(s.poolIds) ? s.poolIds.map(id => RAW_PLAYERS.find(p => p.id === id)).filter(Boolean) : (s.pool || []),
           unsoldPool: s.unsoldPool || [],
           currentIndex: s.currentIndex || 0,
           currentPlayer: s.currentPlayer || null,
@@ -1408,6 +1429,8 @@
         if (state.role === 'host') {
           if (screen === 'lobby' && state.guestConns.some(c => c && c.open)) {
             sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
+          } else if (screen === 'auction' && !state.paused && !state.inHammer && state.bidEndsAt > 0 && Date.now() > state.bidEndsAt + 1200) {
+            triggerHammer();
           }
         } else if (state.role === 'guest') {
           if (!state.hostConn || !state.hostConn.open) {
@@ -1879,7 +1902,12 @@
               payload: {
                 mode: state.mode, poolSize: state.poolSize, timerMax: state.timerMax,
                 minSquad: state.minSquad, participants: state.participants,
-                poolIds: state.pool.map(p => p.id)
+                poolIds: state.pool.map(p => p.id),
+                currentIndex: state.currentIndex,
+                currentBid: state.currentBid,
+                highestBidder: state.highestBidder,
+                bidCount: state.bidCount,
+                timer: state.timer
               }
             };
             const syncPayload = {
@@ -2280,6 +2308,7 @@
 
       state.pool = available;
       state.unsoldPool = [];
+      state.soldLog = [];
       state.currentIndex = 0;
       state.paused = false;
       state.inHammer = false;
@@ -2333,10 +2362,14 @@
       }
       state.viewingTeamId = state.myTeamId;
       enterAuctionScreen();
-      if (state.pool[0]) {
-        state.currentIndex = 0;
-        state.currentPlayer = state.pool[0];
-        state.currentBid = state.currentPlayer.base;
+      const idx = typeof payload.currentIndex === 'number' ? payload.currentIndex : 0;
+      if (state.pool[idx]) {
+        state.currentIndex = idx;
+        state.currentPlayer = state.pool[idx];
+        state.currentBid = typeof payload.currentBid === 'number' ? payload.currentBid : state.currentPlayer.base;
+        state.highestBidder = payload.highestBidder || null;
+        state.bidCount = payload.bidCount || 0;
+        if (typeof payload.timer === 'number') state.timer = payload.timer;
         renderStage();
         updateHUD();
         updateRightTabs();
@@ -2356,7 +2389,7 @@
 
       // Hide host-only skip/pause/auto-finish for guests
       const isHost = state.role === 'host';
-      document.getElementById('btnFastHammer').classList.toggle('hidden', !isHost);
+      document.getElementById('hostHammerSkipWrap').classList.toggle('hidden', !isHost);
       document.getElementById('btnPauseAuction').classList.toggle('hidden', !isHost);
       document.getElementById('hostEndControls').classList.toggle('hidden', !isHost);
 
@@ -2495,6 +2528,16 @@
       </div>`;
     }
 
+    function applyPhotoToBox(box, p, url) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = p.name;
+      img.className = 'w-full h-full object-cover object-top';
+      img.onerror = () => { box.innerHTML = getJerseyAvatarHtml(p); };
+      box.innerHTML = '';
+      box.appendChild(img);
+    }
+
     async function renderPlayerPhoto(p) {
       const box = document.getElementById('playerAvatar');
       if (!box || !p) return;
@@ -2502,34 +2545,36 @@
 
       const cached = state.photoCache[p.name];
       if (cached === 'NONE') return;
-      if (cached) {
-        const img = document.createElement('img');
-        img.src = cached;
-        img.alt = p.name;
-        img.className = 'w-full h-full object-cover object-top';
-        img.onerror = () => { box.innerHTML = getJerseyAvatarHtml(p); };
-        box.innerHTML = '';
-        box.appendChild(img);
-        return;
-      }
+      if (cached) { applyPhotoToBox(box, p, cached); return; }
 
       try {
+        let thumb = null;
+        // 1. Try exact summary first and verify it's actually a cricketer (not a disambiguation/wrong person)
         const slug = encodeURIComponent(p.name.replace(/ /g, '_'));
-        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
-        if (!res.ok) { state.photoCache[p.name] = 'NONE'; return; }
-        const data = await res.json();
-        const thumb = data && data.thumbnail && data.thumbnail.source ? data.thumbnail.source : null;
+        const res1 = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+        if (res1.ok) {
+          const d1 = await res1.json();
+          const desc = ((d1.description || '') + ' ' + (d1.extract || '')).toLowerCase();
+          if (d1.type !== 'disambiguation' && desc.includes('cricket') && d1.thumbnail && d1.thumbnail.source) {
+            thumb = d1.thumbnail.source;
+          }
+        }
+        // 2. Fallback: targeted Wikipedia cricketer search with 300px portrait thumbnail
+        if (!thumb) {
+          const q = encodeURIComponent(p.name + ' cricketer');
+          const res2 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=300&format=json&origin=*`);
+          if (res2.ok) {
+            const d2 = await res2.json();
+            const pages = d2 && d2.query && d2.query.pages ? Object.values(d2.query.pages) : [];
+            if (pages[0] && pages[0].thumbnail && pages[0].thumbnail.source) {
+              thumb = pages[0].thumbnail.source;
+            }
+          }
+        }
+
+        state.photoCache[p.name] = thumb || 'NONE';
         if (thumb && state.currentPlayer && state.currentPlayer.id === p.id) {
-          state.photoCache[p.name] = thumb;
-          const img = document.createElement('img');
-          img.src = thumb;
-          img.alt = p.name;
-          img.className = 'w-full h-full object-cover object-top';
-          img.onerror = () => { box.innerHTML = getJerseyAvatarHtml(p); };
-          box.innerHTML = '';
-          box.appendChild(img);
-        } else {
-          state.photoCache[p.name] = thumb || 'NONE';
+          applyPhotoToBox(box, p, thumb);
         }
       } catch (e) {
         state.photoCache[p.name] = 'NONE';
@@ -2583,6 +2628,8 @@
         badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300';
         badge.style.backgroundColor = '';
         warBadge.classList.add('hidden');
+        const hBtn = document.getElementById('btnHostHammer');
+        if (hBtn) hBtn.disabled = true;
       } else {
         const baseT = t || TEAMS.find(x => x.id === state.highestBidder);
         label.textContent = `Highest Bid (${state.bidCount} bids)`;
@@ -2591,6 +2638,8 @@
         badge.style.backgroundColor = baseT ? baseT.color : '#facc15';
         if (state.bidCount >= 6) warBadge.classList.remove('hidden');
         else warBadge.classList.add('hidden');
+        const hBtn = document.getElementById('btnHostHammer');
+        if (hBtn) hBtn.disabled = false;
       }
     }
 
@@ -2852,7 +2901,9 @@
         document.getElementById('hammerVerdict').className = 'text-3xl font-black text-rose-400';
         document.getElementById('hammerDetail').textContent = `${evt.player.name} goes unsold at ${fmtCr(evt.player.base)}`;
         document.getElementById('hammerTag').textContent = 'Moves to Accelerated Pool';
+        if (!state.unsoldPool.some(x => x.id === evt.player.id)) state.unsoldPool.push(evt.player);
         addFeed(`<span class="text-rose-400 font-bold">UNSOLD:</span> ${evt.player.name}`);
+        renderSoldUnsoldTab();
       } else if (evt.status === 'RTM_PROMPT') {
         const rtmTeam = state.teams[evt.rtmOwnerId];
         document.getElementById('hammerEmoji').textContent = '🃏';
@@ -2911,7 +2962,11 @@
         document.getElementById('hammerVerdict').className = 'text-3xl font-black text-emerald-400';
         document.getElementById('hammerDetail').textContent = `${evt.player.name} → ${evt.teamId} (${evt.owner}) for ${fmtCr(evt.price)}`;
         document.getElementById('hammerTag').textContent = evt.viaRTM ? 'RTM Activated!' : 'Signed!';
+        if (!state.soldLog.some(x => x.id === evt.player.id)) {
+          state.soldLog.unshift({ ...evt.player, teamId: evt.teamId, owner: evt.owner, price: evt.price, viaRTM: !!evt.viaRTM });
+        }
         addFeed(`<span class="text-emerald-400 font-bold">SOLD${evt.viaRTM ? ' (RTM)' : ''}:</span> ${evt.player.name} → <strong>${evt.teamId}</strong> (${fmtCr(evt.price)})`);
+        renderSoldUnsoldTab();
         updateHUD();
         updateRightTabs();
       }
@@ -2992,7 +3047,44 @@
         teamsBox.appendChild(row);
       });
 
+      renderSoldUnsoldTab();
       renderPoolList();
+    }
+
+    function renderSoldUnsoldTab() {
+      const box = document.getElementById('soldUnsoldList');
+      const cSold = document.getElementById('countSoldTab');
+      const cUnsold = document.getElementById('countUnsoldTab');
+      // Derive sold list from all teams + soldLog so it's always complete
+      const allSold = Object.values(state.teams || {}).flatMap(t =>
+        (t.squad || []).filter(p => !p.retained).map(p => ({ ...p, teamId: t.id, owner: t.owner, price: p.soldPrice }))
+      );
+      const unsold = state.unsoldPool || [];
+      if (cSold) cSold.textContent = allSold.length;
+      if (cUnsold) cUnsold.textContent = unsold.length;
+      if (!box) return;
+
+      if (state.soldUnsoldSubTab === 'sold') {
+        box.innerHTML = allSold.length ? allSold.map(p => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/90 border border-emerald-500/20 text-xs">
+            <div>
+              <div class="font-bold text-white">${p.name}</div>
+              <div class="text-[10px] text-slate-400">${p.role} • ${p.teamId} (${p.owner})</div>
+            </div>
+            <span class="font-black text-emerald-400">${fmtCr(p.price)}</span>
+          </div>
+        `).join('') : '<div class="text-center text-xs text-slate-500 py-8">No players sold yet.</div>';
+      } else {
+        box.innerHTML = unsold.length ? unsold.map(p => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/90 border border-rose-500/20 text-xs">
+            <div>
+              <div class="font-bold text-white">${p.name}</div>
+              <div class="text-[10px] text-slate-400">${p.role} • ${p.nat}</div>
+            </div>
+            <span class="font-bold text-rose-400">Base ${fmtCr(p.base)}</span>
+          </div>
+        `).join('') : '<div class="text-center text-xs text-slate-500 py-8">No unsold players yet.</div>';
+      }
     }
 
     function renderPoolList() {
@@ -3224,6 +3316,30 @@
             <td class="py-2.5 pl-2 text-right font-black text-amber-300">${row.m.total}</td>
           </tr>
         `).join('');
+      } else if (activeRankTab === 'soldunsold') {
+        const allSold = allTeams.flatMap(t => (t.squad || []).filter(p => !p.retained).map(p => ({ ...p, teamId: t.id, owner: t.owner, price: p.soldPrice })));
+        const unsold = state.unsoldPool || [];
+        thead.innerHTML = `<tr class="border-b border-slate-800 text-slate-400">
+          <th class="py-2 pr-2">Status</th><th class="py-2 pr-2">Player</th><th class="py-2 px-2">Role</th><th class="py-2 px-2">Team</th><th class="py-2 pl-2 text-right">Price</th>
+        </tr>`;
+        const rowsHtml = allSold.map(p => `
+          <tr>
+            <td class="py-2 pr-2"><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">SOLD</span></td>
+            <td class="py-2 pr-2 font-bold text-white">${p.name}</td>
+            <td class="py-2 px-2 text-slate-400">${p.role}</td>
+            <td class="py-2 px-2 text-amber-300 font-bold">${p.teamId}</td>
+            <td class="py-2 pl-2 text-right font-black text-emerald-400">${fmtCr(p.price)}</td>
+          </tr>
+        `).join('') + unsold.map(p => `
+          <tr>
+            <td class="py-2 pr-2"><span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold text-[10px]">UNSOLD</span></td>
+            <td class="py-2 pr-2 font-bold text-slate-300">${p.name}</td>
+            <td class="py-2 px-2 text-slate-400">${p.role}</td>
+            <td class="py-2 px-2 text-slate-500">-</td>
+            <td class="py-2 pl-2 text-right text-rose-400">${fmtCr(p.base)}</td>
+          </tr>
+        `).join('');
+        tbody.innerHTML = rowsHtml || '<tr><td colspan="5" class="py-6 text-center text-slate-500">No players auctioned yet.</td></tr>';
       } else {
         thead.innerHTML = `<tr class="border-b border-slate-800 text-slate-400">
           <th class="py-2 pr-2">#</th><th class="py-2 pr-2">Team</th><th class="py-2 px-2 text-center">XI Score</th>
@@ -3727,8 +3843,14 @@
     });
 
     document.getElementById('btnStartAuction').addEventListener('click', startAuction);
-    document.getElementById('btnFastHammer').addEventListener('click', () => {
-      if (state.role === 'host' && !state.inHammer) triggerHammer();
+    document.getElementById('btnHostHammer').addEventListener('click', () => {
+      if (state.role === 'host' && !state.inHammer && state.highestBidder) triggerHammer();
+    });
+    document.getElementById('btnHostSkip').addEventListener('click', () => {
+      if (state.role === 'host' && !state.inHammer) {
+        state.highestBidder = null;
+        triggerHammer();
+      }
     });
     document.getElementById('btnPauseAuction').addEventListener('click', () => {
       state.paused = !state.paused;
@@ -3916,16 +4038,30 @@
         const target = tab.dataset.tab;
         document.querySelectorAll('.right-tab').forEach(t => {
           t.className = t.dataset.tab === target
-            ? 'right-tab flex-1 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition'
-            : 'right-tab flex-1 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition';
+            ? 'right-tab flex-1 py-2 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 transition'
+            : 'right-tab flex-1 py-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition';
         });
         state.activeTab = target;
         document.getElementById('tabSquad').classList.toggle('hidden', target !== 'squad');
         document.getElementById('tabTeams').classList.toggle('hidden', target !== 'teams');
         document.getElementById('tabPool').classList.toggle('hidden', target !== 'pool');
+        document.getElementById('tabSoldUnsold').classList.toggle('hidden', target !== 'soldunsold');
+        if (target === 'soldunsold') renderSoldUnsoldTab();
       });
     });
 
+    document.getElementById('btnFilterSoldList').addEventListener('click', () => {
+      state.soldUnsoldSubTab = 'sold';
+      document.getElementById('btnFilterSoldList').className = 'flex-1 py-1.5 rounded-lg text-xs font-black bg-emerald-500/20 border border-emerald-400 text-emerald-300';
+      document.getElementById('btnFilterUnsoldList').className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300';
+      renderSoldUnsoldTab();
+    });
+    document.getElementById('btnFilterUnsoldList').addEventListener('click', () => {
+      state.soldUnsoldSubTab = 'unsold';
+      document.getElementById('btnFilterUnsoldList').className = 'flex-1 py-1.5 rounded-lg text-xs font-black bg-rose-500/20 border border-rose-400 text-rose-300';
+      document.getElementById('btnFilterSoldList').className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300';
+      renderSoldUnsoldTab();
+    });
     document.getElementById('poolSearch').addEventListener('input', renderPoolList);
     document.getElementById('poolRoleFilter').addEventListener('change', renderPoolList);
     document.getElementById('poolCapFilter').addEventListener('change', renderPoolList);
