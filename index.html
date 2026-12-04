@@ -2270,6 +2270,22 @@
           applyGuestStart(msg.payload);
         } else if (msg.type === 'TICK') {
           applyGuestTick(msg);
+        } else if (msg.type === 'NEXT_PLAYER') {
+          state.lastTickAt = Date.now();
+          state.hostLostSince = 0;
+          state.inHammer = false;
+          state.currentIndex = msg.currentIndex;
+          state.currentPlayer = msg.currentPlayer;
+          state.currentBid = msg.currentBid;
+          state.highestBidder = null;
+          state.bidCount = 0;
+          state.timer = msg.timer;
+          document.getElementById('hammerOverlay').classList.add('hidden');
+          document.getElementById('rtmPromptActions').classList.add('hidden');
+          renderStage();
+          updateHUD();
+          updateRightTabs();
+          updateTimerUI();
         } else if (msg.type === 'STATE_SYNC') {
           applyGuestStateSync(msg.payload);
         } else if (msg.type === 'HOST_RECONNECTED') {
@@ -2723,7 +2739,13 @@
       state.timer = state.timerMax;
       state.bidEndsAt = Date.now() + state.timerMax * 1000;
 
-      broadcastStateSync();
+      sendToAllGuests({
+        type: 'NEXT_PLAYER',
+        currentIndex: state.currentIndex,
+        currentPlayer: p,
+        currentBid: state.currentBid,
+        timer: state.timer
+      });
       sendToAllGuests({
         type: 'TICK',
         timer: state.timer,
@@ -2894,12 +2916,13 @@
     }
 
     function preloadNextPhotos() {
-      for (let offset = 1; offset <= 2; offset++) {
-        const nextP = state.pool[state.currentIndex + offset];
+      clearTimeout(state._preloadTimer);
+      state._preloadTimer = setTimeout(() => {
+        const nextP = state.pool[state.currentIndex + 1];
         if (nextP && !state.photoCache[nextP.name]) {
           fetchCricketerThumb(nextP);
         }
-      }
+      }, 200);
     }
 
     async function renderPlayerPhoto(p) {
@@ -3204,16 +3227,20 @@
     }
 
     function startTimer() {
-      clearTimers();
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
       if (!state.bidEndsAt || state.bidEndsAt < Date.now()) {
         state.bidEndsAt = Date.now() + state.timer * 1000;
       }
       updateTimerUI();
-      // Use a Web Worker ticker so Host auction timer keeps running smoothly even when switching apps!
       if (typeof Worker !== 'undefined') {
         try {
-          const blob = new Blob(['setInterval(() => postMessage(1), 1000);'], { type: 'application/javascript' });
-          state.timerWorker = new Worker(URL.createObjectURL(blob));
+          if (!state.timerWorker) {
+            const blob = new Blob(['setInterval(() => postMessage(1), 1000);'], { type: 'application/javascript' });
+            const url = URL.createObjectURL(blob);
+            state.timerWorker = new Worker(url);
+            URL.revokeObjectURL(url);
+          }
           state.timerWorker.onmessage = onTimerTick;
           return;
         } catch (e) {}
@@ -3232,8 +3259,7 @@
     function clearTimers() {
       clearInterval(state.timerInterval);
       if (state.timerWorker) {
-        try { state.timerWorker.terminate(); } catch(e) {}
-        state.timerWorker = null;
+        state.timerWorker.onmessage = null;
       }
     }
 
@@ -3433,6 +3459,7 @@
       `).join('') : `<div class="text-center text-xs text-slate-500 py-8">No players bought for ${viewTeam.id} yet.</div>`;
 
       const teamsBox = document.getElementById('tabTeams');
+      if (teamsBox.classList.contains('hidden')) return;
       teamsBox.innerHTML = '';
       Object.values(state.teams).forEach(t => {
         const row = document.createElement('div');
