@@ -1091,7 +1091,6 @@
       promotingHost: false,
       promoteRetries: 0,
       hostRetryCount: 0,
-      queuedBid: null,
       soldUnsoldSubTab: 'sold',
       currentIndex: 0,
       currentPlayer: null,
@@ -1339,10 +1338,6 @@
           document.getElementById('hostStartWrap').classList.toggle('hidden', state.role !== 'host');
           document.getElementById('guestWaitBanner').classList.toggle('hidden', state.role !== 'guest');
           document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${state.roomCode}`;
-          const gBanner = document.getElementById('guestWaitBanner');
-          if (gBanner) gBanner.textContent = 'Connected! Waiting for the Host to start the auction...';
-          const cBadge = document.getElementById('connStatusBadge');
-          if (cBadge) cBadge.textContent = `🟢 Live in Room ${state.roomCode}`;
           setLobbyRoomLocked(true);
           renderWaitingLounge();
         }
@@ -1488,16 +1483,24 @@
         } else if (state.role === 'guest') {
           const connDead = !state.hostConn || !state.hostConn.open;
           const tickAge = Date.now() - (state.lastTickAt || 0);
-          const staleTick = tickAge > 3500;
+          const staleTick = tickAge > 4000;
           if (connDead || staleTick) {
             if (!state.hostLostSince) state.hostLostSince = Date.now();
-            if (connDead || tickAge > 11000) {
+            if (connDead || tickAge > 5500) {
               reconnectGuestDataChannel(state.roomCode);
             } else {
               sendToHost({ type: 'REQUEST_RESYNC' });
             }
 
-            // Keep trying to reconnect to the room Host; never hijack Host role
+            const lostMs = Date.now() - state.hostLostSince;
+            const hostCid = state.participants[0] ? state.participants[0].clientId : null;
+            const guestCandidates = (state.participants || []).filter(p => p.clientId !== hostCid);
+            const myRank = guestCandidates.findIndex(p => p.clientId === state.clientId);
+            const electDelay = 9500 + (myRank >= 0 ? myRank : 0) * 3500;
+            if (lostMs >= electDelay) {
+              promoteSelfToHost('Host unreachable — continuing live!', null);
+              return;
+            }
           } else {
             state.hostLostSince = 0;
             if (screen === 'lobby') {
@@ -1633,10 +1636,7 @@
               showToast(`Room ${code} is live!`, 'success');
             } else {
               sendToAllGuests({ type: 'HOST_RECONNECTED' });
-              if (state.micActive) {
-                setTimeout(() => callAllRoomPeers(), 400);
-              }
-              showToast(`Room ${code} restored live!`, 'info');
+              showToast(`Room ${code} restored! Tap Mic Off to rejoin voice.`, 'info');
             }
           });
           state.peer.on('connection', (conn) => {
@@ -1676,11 +1676,19 @@
           state.peer.on('error', (err) => {
             if (err && err.type === 'peer-unavailable') return;
             if (err && err.type === 'unavailable-id') {
-              state.hostRetryCount = (state.hostRetryCount || 0) + 1;
-              document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting Host...';
-              setTimeout(() => {
-                if (state.role === 'host' && state.roomCode === code) startHostPeer(code, true);
-              }, 1200);
+              if ((state.promotingHost || isRestore) && state.hostRetryCount < 4) {
+                state.hostRetryCount++;
+                document.getElementById('connStatusBadge').textContent = '🟡 Reclaiming Host room...';
+                setTimeout(() => {
+                  if (state.role === 'host') startHostPeer(code, true);
+                }, 1300);
+                return;
+              }
+              state.promotingHost = false;
+              state.hostRetryCount = 0;
+              state.role = 'guest';
+              syncRoleControlsUI();
+              startGuestPeer(code, true);
               return;
             }
             document.getElementById('connStatusBadge').textContent = '🟡 Connection notice: ' + (err.type || 'offline');
@@ -1741,32 +1749,14 @@
           document.getElementById('connStatusBadge').textContent = `🟢 Live in Room ${code}`;
           conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
           if (getCurrentScreenName() === 'auction') conn.send({ type: 'REQUEST_RESYNC' });
-          if (state.queuedBid && (Date.now() - state.queuedBid.ts < 8000) && state.currentPlayer && state.currentPlayer.id === state.queuedBid.playerId) {
-            const qb = state.queuedBid;
-            state.queuedBid = null;
-            conn.send({ type: 'BID_REQ', teamId: qb.teamId, clientId: state.clientId });
-          }
         });
         conn.on('data', (data) => handleIncomingMessage(data, null));
-        conn.on('close', () => {
-          if (state.hostConn === conn) {
-            const b = document.getElementById('connStatusBadge');
-            if (b) b.textContent = '🟡 Reconnecting to Host...';
-          }
-        });
-        conn.on('error', () => {
-          if (state.hostConn === conn) {
-            const b = document.getElementById('connStatusBadge');
-            if (b) b.textContent = '🟡 Reconnecting to Host...';
-          }
-        });
         return true;
       } catch (e) { return false; }
     }
 
     function startGuestPeer(code, isRestore = false) {
       document.getElementById('roomChatSection').classList.remove('hidden');
-      document.getElementById('connStatusBadge').textContent = `🟡 Connecting to Room ${code}...`;
       startAutoSyncLoop();
       if (typeof Peer !== 'undefined') {
         try {
@@ -1796,13 +1786,9 @@
                 };
                 sendJoin();
                 clearInterval(state.joinRetryInterval);
-                clearTimeout(state.connWatchdog);
+      clearInterval(state.autoSyncInterval);
+            clearTimeout(state.connWatchdog);
                 state.joinRetryInterval = setInterval(sendJoin, 800);
-                if (state.queuedBid && (Date.now() - state.queuedBid.ts < 8000) && state.currentPlayer && state.currentPlayer.id === state.queuedBid.playerId) {
-                  const qb = state.queuedBid;
-                  state.queuedBid = null;
-                  conn.send({ type: 'BID_REQ', teamId: qb.teamId, clientId: state.clientId });
-                }
               });
 
               conn.on('data', (data) => handleIncomingMessage(data, null));
@@ -1813,7 +1799,7 @@
                     if (state.role === 'guest' && (!state.hostConn || !state.hostConn.open)) {
                       connectToHost();
                     }
-                  }, 600);
+                  }, 2000);
                 }
               });
               conn.on('error', () => {
@@ -1833,12 +1819,11 @@
           state.peer.on('error', (err) => {
             if (err.type === 'peer-unavailable') {
               document.getElementById('connStatusBadge').textContent = `🟡 Waiting for Host (${code})...`;
-              clearTimeout(state._peerUnavailTimer);
-              state._peerUnavailTimer = setTimeout(() => {
+              setTimeout(() => {
                 if (state.role === 'guest' && state.roomCode === code && (!state.hostConn || !state.hostConn.open)) {
                   reconnectGuestDataChannel(code);
                 }
-              }, 1600);
+              }, 800);
             } else {
               document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting...';
             }
@@ -1882,10 +1867,6 @@
       if (!msg || !msg.type) return;
 
       if (state.role === 'host') {
-        if (fromConn && fromConn.open && fromConn.peer) {
-          state.guestConns = state.guestConns.filter(c => c === fromConn || (c && c.peer !== fromConn.peer));
-          if (!state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
-        }
         if (msg.type === 'PEEK_ROOM') {
           const takenMap = {};
           state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').forEach(p => { takenMap[p.teamId] = p.name; });
@@ -1922,8 +1903,7 @@
             }
             if (fromConn && fromConn.open) {
               try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId, isSpectator: !!existing.isSpectator }); } catch(e) {}
-              sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
-              renderWaitingLounge();
+              try { fromConn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
               if (state.auctionClosed || getCurrentScreenName() === 'results') {
                 try { fromConn.send({ type: 'AUCTION_END', teams: state.teams }); } catch(e) {}
               } else if (getCurrentScreenName() === 'auction') {
@@ -2152,7 +2132,6 @@
               type: 'STATE_SYNC',
               payload: {
                 currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
-                poolIds: state.pool.map(p => p.id),
                 currentBid: state.currentBid, highestBidder: state.highestBidder,
                 bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer,
                 participants: state.participants, unsoldPool: state.unsoldPool,
@@ -2176,29 +2155,11 @@
             }
           }
         } else if (msg.type === 'BID_REQ') {
-          if (fromConn && !state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
           executeHostBid(msg.teamId);
-          if (fromConn && fromConn.open) {
-            try {
-              fromConn.send({
-                type: 'TICK',
-                timer: state.timer,
-                currentBid: state.currentBid,
-                highestBidder: state.highestBidder,
-                bidCount: state.bidCount,
-                currentIndex: state.currentIndex,
-                inHammer: state.inHammer,
-                paused: state.paused,
-                participants: state.participants,
-                auctionClosed: state.auctionClosed
-              });
-            } catch(e) {}
-          }
         } else if (msg.type === 'PAUSE_SYNC') {
           state.paused = !!msg.paused;
           if (typeof msg.timer === 'number') state.timer = msg.timer;
           updateTimerUI();
-          renderFriendsBidPad();
           showToast(state.paused ? 'Auction paused by Host' : 'Auction resumed!', 'info');
         } else if (msg.type === 'CHAT_MSG') {
           appendChatMessage(msg);
@@ -2729,7 +2690,6 @@
         highestBidder: state.highestBidder,
         bidCount: state.bidCount,
         currentIndex: state.currentIndex,
-        currentPlayerId: state.currentPlayer ? state.currentPlayer.id : null,
         inHammer: state.inHammer,
         auctionClosed: state.auctionClosed
       });
@@ -2761,11 +2721,6 @@
       state.lastTickAt = Date.now();
       state.hostLostSince = 0;
       if (Array.isArray(payload.participants)) state.participants = payload.participants;
-      if (Array.isArray(payload.poolIds)) {
-        const byId = {};
-        RAW_PLAYERS.forEach(p => { byId[p.id] = p; });
-        state.pool = payload.poolIds.map(id => byId[id]).filter(Boolean);
-      }
       if (Array.isArray(payload.unsoldPool)) state.unsoldPool = payload.unsoldPool;
       if (typeof payload.acceleratedDone === 'boolean') state.acceleratedDone = payload.acceleratedDone;
       if (typeof payload.paused === 'boolean') state.paused = payload.paused;
@@ -2773,7 +2728,7 @@
         enterAuctionScreen();
       }
       state.currentIndex = payload.currentIndex;
-      state.currentPlayer = payload.currentPlayer || state.pool[payload.currentIndex] || state.currentPlayer;
+      state.currentPlayer = payload.currentPlayer;
       state.currentBid = payload.currentBid;
       state.highestBidder = payload.highestBidder;
       state.bidCount = payload.bidCount;
@@ -2804,32 +2759,22 @@
         }
         return;
       }
-      const playerMismatch = (t.currentPlayerId && (!state.currentPlayer || state.currentPlayer.id !== t.currentPlayerId));
-      if (t.currentIndex !== state.currentIndex || playerMismatch) {
-        const candidate = state.pool[t.currentIndex];
-        if (candidate && (!t.currentPlayerId || candidate.id === t.currentPlayerId)) {
-          state.currentIndex = t.currentIndex;
-          state.currentPlayer = candidate;
-          state.inHammer = false;
-          document.getElementById('hammerOverlay').classList.add('hidden');
-          renderStage();
-        } else if (!state._lastResyncAsk || (Date.now() - state._lastResyncAsk > 900)) {
-          state._lastResyncAsk = Date.now();
-          sendToHost({ type: 'REQUEST_RESYNC' });
-        }
+      if (t.currentIndex !== state.currentIndex && state.pool[t.currentIndex]) {
+        state.currentIndex = t.currentIndex;
+        state.currentPlayer = state.pool[t.currentIndex];
+        state.inHammer = false;
+        document.getElementById('hammerOverlay').classList.add('hidden');
+        renderStage();
       }
       const bidChanged = t.currentBid !== state.currentBid || t.highestBidder !== state.highestBidder;
       const hammerChanged = t.inHammer !== state.inHammer;
-      const padEl = document.getElementById('friendsBidPad');
-      const hadPendingBid = !!(padEl && padEl.textContent.includes('Bidding...'));
-      const pauseChanged = (typeof t.paused === 'boolean' && t.paused !== state.paused);
       state.timer = t.timer;
       state.currentBid = t.currentBid;
       state.highestBidder = t.highestBidder;
       state.bidCount = t.bidCount;
       state.inHammer = t.inHammer;
       if (!t.inHammer) document.getElementById('hammerOverlay').classList.add('hidden');
-      if (bidChanged || hammerChanged || pauseChanged || hadPendingBid) {
+      if (bidChanged || hammerChanged) {
         updateBidDisplay();
         renderFriendsBidPad();
         saveSession();
@@ -3087,7 +3032,7 @@
       }
       myBidTeams.forEach((t) => {
         const isLeading = state.highestBidder === t.id;
-        const eligible = canTeamBid(t, nextAmt, p) && !isLeading && !state.inHammer && !state.paused;
+        const eligible = canTeamBid(t, nextAmt, p) && !isLeading && !state.inHammer;
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -3099,8 +3044,7 @@
         }`;
 
         let sub = `Bid ${fmtCr(nextAmt)}`;
-        if (state.paused) sub = 'PAUSED';
-        else if (isLeading) sub = 'YOU LEAD!';
+        if (isLeading) sub = 'YOU LEAD!';
         else if (p.nat === 'OS' && t.osCount >= 8) sub = 'OS FULL (8/8)';
         else if (nextAmt > getMaxBid(t)) sub = 'PURSE LIMIT';
 
@@ -3121,23 +3065,21 @@
       if (state.role === 'host') {
         executeHostBid(teamId);
       } else {
-        sfxBid();
         if (!state.hostConn || !state.hostConn.open) {
-          state.queuedBid = { teamId, playerId: state.currentPlayer ? state.currentPlayer.id : null, ts: Date.now() };
-          sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
           reconnectGuestDataChannel(state.roomCode);
-          showToast('Reconnecting — sending your bid automatically!', 'info');
+          showToast('Reconnecting to Host... tap Bid again!', 'info');
           return;
         }
-        const tickBeforeBid = state.lastTickAt;
-        sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
-        clearTimeout(state._bidPendingTimer);
-        state._bidPendingTimer = setTimeout(() => {
-          if (state.role === 'guest' && state.lastTickAt === tickBeforeBid) {
-            state.queuedBid = { teamId, playerId: state.currentPlayer ? state.currentPlayer.id : null, ts: Date.now() };
-            reconnectGuestDataChannel(state.roomCode);
+        sfxBid();
+        const padBtns = document.querySelectorAll('#friendsBidPad button');
+        padBtns.forEach(b => {
+          if (b.textContent.includes(teamId)) {
+            b.disabled = true;
+            const subEl = b.querySelector('.text-sm.font-black');
+            if (subEl) subEl.textContent = 'Bidding...';
           }
-        }, 1200);
+        });
+        sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
       }
     }
 
@@ -3192,9 +3134,9 @@
           highestBidder: state.highestBidder,
           bidCount: state.bidCount,
           currentIndex: state.currentIndex,
-          currentPlayerId: state.currentPlayer ? state.currentPlayer.id : null,
           inHammer: state.inHammer,
           paused: state.paused,
+          participants: state.participants,
           auctionClosed: state.auctionClosed
         });
         if (state.timer <= 0) triggerHammer();
@@ -4273,7 +4215,6 @@
         ? '<i data-lucide="play" class="w-3.5 h-3.5"></i> <span>Resume</span>'
         : '<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause</span>';
       if (window.lucide) lucide.createIcons();
-      renderFriendsBidPad();
       sendToAllGuests({ type: 'PAUSE_SYNC', paused: state.paused, timer: state.timer });
     });
 
@@ -4311,21 +4252,10 @@
           if (state.timer <= 0) triggerHammer();
         }
       } else if (state.role === 'guest') {
-        if (getCurrentScreenName() === 'auction' && state.currentPlayer) {
-          updateBidDisplay();
-          renderFriendsBidPad();
-          updateTimerUI();
-        }
         if (!state.hostConn || !state.hostConn.open) {
           reconnectGuestDataChannel(state.roomCode);
         } else {
-          const tickBefore = state.lastTickAt;
           sendToHost({ type: 'REQUEST_RESYNC' });
-          setTimeout(() => {
-            if (state.role === 'guest' && state.lastTickAt === tickBefore) {
-              reconnectGuestDataChannel(state.roomCode);
-            }
-          }, 2200);
         }
       }
     }
@@ -4341,23 +4271,23 @@
 
     window.addEventListener('online', () => {
       if (!state.role || !state.roomCode) return;
-      state.hostLostSince = 0;
-      state._reconnectingData = 0;
-      showToast('Back online! Syncing live bid...', 'success');
-      if (state.role === 'guest') {
-        startGuestPeer(state.roomCode, true);
-        return;
-      }
+      showToast('Back online! Reconnecting...', 'success');
       if (!state.peer || state.peer.destroyed) {
-        startHostPeer(state.roomCode, true);
+        if (state.role === 'host') startHostPeer(state.roomCode, true);
+        else startGuestPeer(state.roomCode, true);
         return;
       }
       if (state.peer.disconnected) {
         try { state.peer.reconnect(); } catch(e) {}
       }
       setTimeout(() => {
-        document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
-        if (getCurrentScreenName() === 'auction') broadcastStateSync();
+        if (state.role === 'guest') {
+          if (!state.hostConn || !state.hostConn.open) reconnectGuestDataChannel(state.roomCode);
+          else sendToHost({ type: 'REQUEST_RESYNC' });
+        } else if (state.role === 'host') {
+          document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
+          if (getCurrentScreenName() === 'auction') broadcastStateSync();
+        }
       }, 400);
     });
 
