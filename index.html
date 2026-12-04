@@ -1091,6 +1091,7 @@
       promotingHost: false,
       promoteRetries: 0,
       hostRetryCount: 0,
+      queuedBid: null,
       soldUnsoldSubTab: 'sold',
       currentIndex: 0,
       currentPlayer: null,
@@ -1483,10 +1484,10 @@
         } else if (state.role === 'guest') {
           const connDead = !state.hostConn || !state.hostConn.open;
           const tickAge = Date.now() - (state.lastTickAt || 0);
-          const staleTick = tickAge > 4000;
+          const staleTick = tickAge > 3500;
           if (connDead || staleTick) {
             if (!state.hostLostSince) state.hostLostSince = Date.now();
-            if (connDead || tickAge > 5500) {
+            if (connDead || tickAge > 11000) {
               reconnectGuestDataChannel(state.roomCode);
             } else {
               sendToHost({ type: 'REQUEST_RESYNC' });
@@ -1496,7 +1497,7 @@
             const hostCid = state.participants[0] ? state.participants[0].clientId : null;
             const guestCandidates = (state.participants || []).filter(p => p.clientId !== hostCid);
             const myRank = guestCandidates.findIndex(p => p.clientId === state.clientId);
-            const electDelay = 9500 + (myRank >= 0 ? myRank : 0) * 3500;
+            const electDelay = 12000 + (myRank >= 0 ? myRank : 0) * 3500;
             if (lostMs >= electDelay) {
               promoteSelfToHost('Host unreachable — continuing live!', null);
               return;
@@ -1749,8 +1750,25 @@
           document.getElementById('connStatusBadge').textContent = `🟢 Live in Room ${code}`;
           conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
           if (getCurrentScreenName() === 'auction') conn.send({ type: 'REQUEST_RESYNC' });
+          if (state.queuedBid && (Date.now() - state.queuedBid.ts < 8000) && state.currentPlayer && state.currentPlayer.id === state.queuedBid.playerId) {
+            const qb = state.queuedBid;
+            state.queuedBid = null;
+            conn.send({ type: 'BID_REQ', teamId: qb.teamId, clientId: state.clientId });
+          }
         });
         conn.on('data', (data) => handleIncomingMessage(data, null));
+        conn.on('close', () => {
+          if (state.hostConn === conn) {
+            const b = document.getElementById('connStatusBadge');
+            if (b) b.textContent = '🟡 Reconnecting to Host...';
+          }
+        });
+        conn.on('error', () => {
+          if (state.hostConn === conn) {
+            const b = document.getElementById('connStatusBadge');
+            if (b) b.textContent = '🟡 Reconnecting to Host...';
+          }
+        });
         return true;
       } catch (e) { return false; }
     }
@@ -1786,9 +1804,13 @@
                 };
                 sendJoin();
                 clearInterval(state.joinRetryInterval);
-      clearInterval(state.autoSyncInterval);
-            clearTimeout(state.connWatchdog);
+                clearTimeout(state.connWatchdog);
                 state.joinRetryInterval = setInterval(sendJoin, 800);
+                if (state.queuedBid && (Date.now() - state.queuedBid.ts < 8000) && state.currentPlayer && state.currentPlayer.id === state.queuedBid.playerId) {
+                  const qb = state.queuedBid;
+                  state.queuedBid = null;
+                  conn.send({ type: 'BID_REQ', teamId: qb.teamId, clientId: state.clientId });
+                }
               });
 
               conn.on('data', (data) => handleIncomingMessage(data, null));
@@ -1799,7 +1821,7 @@
                     if (state.role === 'guest' && (!state.hostConn || !state.hostConn.open)) {
                       connectToHost();
                     }
-                  }, 2000);
+                  }, 600);
                 }
               });
               conn.on('error', () => {
@@ -1867,6 +1889,10 @@
       if (!msg || !msg.type) return;
 
       if (state.role === 'host') {
+        if (fromConn && fromConn.open && fromConn.peer) {
+          state.guestConns = state.guestConns.filter(c => c === fromConn || (c && c.peer !== fromConn.peer));
+          if (!state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
+        }
         if (msg.type === 'PEEK_ROOM') {
           const takenMap = {};
           state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC').forEach(p => { takenMap[p.teamId] = p.name; });
@@ -2155,7 +2181,24 @@
             }
           }
         } else if (msg.type === 'BID_REQ') {
+          if (fromConn && !state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
           executeHostBid(msg.teamId);
+          if (fromConn && fromConn.open) {
+            try {
+              fromConn.send({
+                type: 'TICK',
+                timer: state.timer,
+                currentBid: state.currentBid,
+                highestBidder: state.highestBidder,
+                bidCount: state.bidCount,
+                currentIndex: state.currentIndex,
+                inHammer: state.inHammer,
+                paused: state.paused,
+                participants: state.participants,
+                auctionClosed: state.auctionClosed
+              });
+            } catch(e) {}
+          }
         } else if (msg.type === 'PAUSE_SYNC') {
           state.paused = !!msg.paused;
           if (typeof msg.timer === 'number') state.timer = msg.timer;
@@ -2768,13 +2811,16 @@
       }
       const bidChanged = t.currentBid !== state.currentBid || t.highestBidder !== state.highestBidder;
       const hammerChanged = t.inHammer !== state.inHammer;
+      const padEl = document.getElementById('friendsBidPad');
+      const hadPendingBid = !!(padEl && padEl.textContent.includes('Bidding...'));
+      const pauseChanged = (typeof t.paused === 'boolean' && t.paused !== state.paused);
       state.timer = t.timer;
       state.currentBid = t.currentBid;
       state.highestBidder = t.highestBidder;
       state.bidCount = t.bidCount;
       state.inHammer = t.inHammer;
       if (!t.inHammer) document.getElementById('hammerOverlay').classList.add('hidden');
-      if (bidChanged || hammerChanged) {
+      if (bidChanged || hammerChanged || pauseChanged || hadPendingBid) {
         updateBidDisplay();
         renderFriendsBidPad();
         saveSession();
@@ -3065,21 +3111,23 @@
       if (state.role === 'host') {
         executeHostBid(teamId);
       } else {
+        sfxBid();
         if (!state.hostConn || !state.hostConn.open) {
+          state.queuedBid = { teamId, playerId: state.currentPlayer ? state.currentPlayer.id : null, ts: Date.now() };
+          sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
           reconnectGuestDataChannel(state.roomCode);
-          showToast('Reconnecting to Host... tap Bid again!', 'info');
+          showToast('Reconnecting — sending your bid automatically!', 'info');
           return;
         }
-        sfxBid();
-        const padBtns = document.querySelectorAll('#friendsBidPad button');
-        padBtns.forEach(b => {
-          if (b.textContent.includes(teamId)) {
-            b.disabled = true;
-            const subEl = b.querySelector('.text-sm.font-black');
-            if (subEl) subEl.textContent = 'Bidding...';
-          }
-        });
+        const tickBeforeBid = state.lastTickAt;
         sendToHost({ type: 'BID_REQ', teamId, clientId: state.clientId });
+        clearTimeout(state._bidPendingTimer);
+        state._bidPendingTimer = setTimeout(() => {
+          if (state.role === 'guest' && state.lastTickAt === tickBeforeBid) {
+            state.queuedBid = { teamId, playerId: state.currentPlayer ? state.currentPlayer.id : null, ts: Date.now() };
+            reconnectGuestDataChannel(state.roomCode);
+          }
+        }, 1200);
       }
     }
 
@@ -3136,7 +3184,6 @@
           currentIndex: state.currentIndex,
           inHammer: state.inHammer,
           paused: state.paused,
-          participants: state.participants,
           auctionClosed: state.auctionClosed
         });
         if (state.timer <= 0) triggerHammer();
@@ -4252,10 +4299,21 @@
           if (state.timer <= 0) triggerHammer();
         }
       } else if (state.role === 'guest') {
+        if (getCurrentScreenName() === 'auction' && state.currentPlayer) {
+          updateBidDisplay();
+          renderFriendsBidPad();
+          updateTimerUI();
+        }
         if (!state.hostConn || !state.hostConn.open) {
           reconnectGuestDataChannel(state.roomCode);
         } else {
+          const tickBefore = state.lastTickAt;
           sendToHost({ type: 'REQUEST_RESYNC' });
+          setTimeout(() => {
+            if (state.role === 'guest' && state.lastTickAt === tickBefore) {
+              reconnectGuestDataChannel(state.roomCode);
+            }
+          }, 2200);
         }
       }
     }
