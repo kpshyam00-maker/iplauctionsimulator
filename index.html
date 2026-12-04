@@ -3943,6 +3943,36 @@
     }
 
     // ==================== LIVE VOICE CHAT (WebRTC) & ROOM CHAT ====================
+    function unlockAllVoiceAudio() {
+      if (!state.soundOn) return;
+      document.querySelectorAll('#voiceAudioContainer audio').forEach(a => {
+        a.muted = false;
+        a.volume = 1.0;
+        if (a.paused) {
+          const p = a.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+      });
+    }
+    document.addEventListener('pointerdown', unlockAllVoiceAudio, { passive: true });
+
+    function pruneStaleVoiceCalls() {
+      const validPids = new Set();
+      (state.participants || []).forEach(p => {
+        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host') validPids.add(p.peerId);
+      });
+      if (state.roomCode) validPids.add('iplpro-' + state.roomCode);
+      Object.keys(state.mediaCalls || {}).forEach(pid => {
+        if (!validPids.has(pid)) {
+          try { state.mediaCalls[pid].close(); } catch(e) {}
+          delete state.mediaCalls[pid];
+          const el = document.getElementById('audio_' + pid);
+          if (el) el.remove();
+        }
+      });
+      updateVoiceCount();
+    }
+
     function attachRemoteAudio(peerId, stream) {
       const box = document.getElementById('voiceAudioContainer');
       let audio = document.getElementById('audio_' + peerId);
@@ -3957,7 +3987,11 @@
       audio.muted = !state.soundOn;
       audio.volume = state.soundOn ? 1.0 : 0.0;
       const playPromise = audio.play();
-      if (playPromise && playPromise.catch) playPromise.catch(() => {});
+      if (playPromise && playPromise.catch) {
+        playPromise.catch(() => {
+          showToast('Tap anywhere to hear friends voice!', 'info');
+        });
+      }
       updateVoiceCount();
     }
 
@@ -3969,23 +4003,38 @@
 
     function handleIncomingVoiceCall(call) {
       try {
+        const pid = call.peer;
+        const prev = state.mediaCalls[pid];
+        if (prev && prev !== call) {
+          try { prev.close(); } catch(e) {}
+        }
+        call._hasLocalStream = !!state.localStream;
+        state.mediaCalls[pid] = call;
         call.answer(state.localStream || undefined);
-        state.mediaCalls[call.peer] = call;
-        call.on('stream', (remoteStream) => attachRemoteAudio(call.peer, remoteStream));
+        call.on('stream', (remoteStream) => attachRemoteAudio(pid, remoteStream));
         call.on('close', () => {
-          const el = document.getElementById('audio_' + call.peer);
-          if (el) el.remove();
-          updateVoiceCount();
+          if (state.mediaCalls[pid] === call) {
+            delete state.mediaCalls[pid];
+            const el = document.getElementById('audio_' + pid);
+            if (el) el.remove();
+            updateVoiceCount();
+          }
+        });
+        call.on('error', () => {
+          if (state.mediaCalls[pid] === call) {
+            delete state.mediaCalls[pid];
+            updateVoiceCount();
+          }
         });
       } catch (e) {}
     }
 
     function callAllRoomPeers() {
-      if (!state.peer || !state.localStream) return;
+      if (!state.peer || !state.peer.id || state.peer.destroyed || !state.localStream) return;
+      pruneStaleVoiceCalls();
       const myPeerId = state.peer.id;
       const targetPeerIds = new Set();
 
-      // Add all participants with valid remote peerIds (full mesh: everyone hears everyone!)
       (state.participants || []).forEach(p => {
         if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host' && p.peerId !== myPeerId) {
           targetPeerIds.add(p.peerId);
@@ -4001,10 +4050,13 @@
       }
 
       targetPeerIds.forEach(pid => {
-        // Close old receive-only call if we now have a localStream to send
-        if (state.mediaCalls[pid] && !state.mediaCalls[pid]._hasLocalStream) {
-          try { state.mediaCalls[pid].close(); } catch(e) {}
+        const existing = state.mediaCalls[pid];
+        // Skip if we already have an active call carrying our localStream
+        if (existing && existing.open && existing._hasLocalStream) return;
+        // Close old receive-only call ONLY after tracking replacement so old close event won't wipe new audio
+        if (existing && !existing._hasLocalStream) {
           delete state.mediaCalls[pid];
+          try { existing.close(); } catch(e) {}
         }
         if (!state.mediaCalls[pid]) {
           try {
@@ -4014,10 +4066,18 @@
               state.mediaCalls[pid] = call;
               call.on('stream', (rs) => attachRemoteAudio(pid, rs));
               call.on('close', () => {
-                const el = document.getElementById('audio_' + pid);
-                if (el) el.remove();
-                delete state.mediaCalls[pid];
-                updateVoiceCount();
+                if (state.mediaCalls[pid] === call) {
+                  delete state.mediaCalls[pid];
+                  const el = document.getElementById('audio_' + pid);
+                  if (el) el.remove();
+                  updateVoiceCount();
+                }
+              });
+              call.on('error', () => {
+                if (state.mediaCalls[pid] === call) {
+                  delete state.mediaCalls[pid];
+                  updateVoiceCount();
+                }
               });
             }
           } catch (e) {}
@@ -4035,7 +4095,9 @@
           return;
         }
         try {
-          state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
           state.micActive = true;
           callAllRoomPeers();
           showToast('Mic On! You can talk live while bidding.', 'success');
