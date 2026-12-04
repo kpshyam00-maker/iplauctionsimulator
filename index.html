@@ -1685,12 +1685,37 @@
           state.peer.on('error', (err) => {
             if (err && err.type === 'peer-unavailable') return;
             if (err && err.type === 'unavailable-id') {
-              if ((state.promotingHost || isRestore) && state.hostRetryCount < 4) {
+              if (state.hostRetryCount < 10) {
                 state.hostRetryCount++;
-                document.getElementById('connStatusBadge').textContent = '🟡 Reclaiming Host room...';
+                document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting Host...';
+                // Check if another friend actually took over as live Host; if not, keep reclaiming Host ID
+                if (state.hostRetryCount === 3 || state.hostRetryCount === 6) {
+                  try {
+                    const probe = new Peer(undefined, PEER_CONFIG);
+                    probe.on('open', () => {
+                      const pc = probe.connect('iplpro-' + code, { reliable: true, serialization: 'json' });
+                      let answered = false;
+                      pc.on('data', (d) => {
+                        if (d && (d.type === 'LOBBY_SYNC' || d.type === 'STATE_SYNC') && !answered) {
+                          answered = true;
+                          try { pc.close(); probe.destroy(); } catch(e) {}
+                          if (state.role === 'host') {
+                            state.promotingHost = false;
+                            state.hostRetryCount = 0;
+                            state.role = 'guest';
+                            syncRoleControlsUI();
+                            startGuestPeer(code, true);
+                          }
+                        }
+                      });
+                      setTimeout(() => { if (!answered) { try { probe.destroy(); } catch(e) {} } }, 2200);
+                    });
+                    probe.on('error', () => { try { probe.destroy(); } catch(e) {} });
+                  } catch(e) {}
+                }
                 setTimeout(() => {
                   if (state.role === 'host') startHostPeer(code, true);
-                }, 1300);
+                }, 1500);
                 return;
               }
               state.promotingHost = false;
@@ -1783,6 +1808,7 @@
 
     function startGuestPeer(code, isRestore = false) {
       document.getElementById('roomChatSection').classList.remove('hidden');
+      document.getElementById('connStatusBadge').textContent = `🟡 Connecting to Room ${code}...`;
       startAutoSyncLoop();
       if (typeof Peer !== 'undefined') {
         try {
