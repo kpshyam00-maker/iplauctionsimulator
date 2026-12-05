@@ -2038,7 +2038,7 @@
       }
 
       if (state.role === 'host') {
-        if (fromConn && fromConn.open && fromConn.peer) {
+        if (fromConn && !fromConn.isMqtt && fromConn.open && fromConn.peer) {
           state.guestConns = state.guestConns.filter(c => c === fromConn || (c && c.peer !== fromConn.peer));
           if (!state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
         }
@@ -2342,7 +2342,7 @@
             }
           }
         } else if (msg.type === 'BID_REQ') {
-          if (fromConn && !state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
+          if (fromConn && !fromConn.isMqtt && !state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
           executeHostBid(msg.teamId);
           if (fromConn && fromConn.open) {
             try {
@@ -2922,6 +2922,7 @@
       state.rtmResolved = false;
       document.getElementById('hammerOverlay').classList.add('hidden');
       document.getElementById('rtmPromptActions').classList.add('hidden');
+      document.getElementById('rtmRaiseActions').classList.add('hidden');
 
       if (state.currentIndex >= state.pool.length) {
         if (state.unsoldPool.length > 0 && !state.acceleratedDone) {
@@ -3581,15 +3582,15 @@
         document.getElementById('hammerEmoji').textContent = '🃏';
         document.getElementById('hammerVerdict').textContent = 'RTM OPPORTUNITY!';
         document.getElementById('hammerVerdict').className = 'text-2xl font-black text-purple-300';
-        document.getElementById('hammerDetail').textContent = `${evt.winnerId} won ${evt.player.name} for ${fmtCr(evt.price)}. Waiting on ${evt.rtmOwnerId} (${rtmTeam.owner})!`;
-        document.getElementById('hammerTag').textContent = `${rtmTeam.rtm} RTM Card(s) • Goes to ${evt.winnerId} in 8s if unused`;
+        document.getElementById('hammerDetail').textContent = `${evt.winnerId} won ${evt.player.name} for ${fmtCr(evt.price)}. Waiting on ${evt.rtmOwnerId} (${rtmTeam ? rtmTeam.owner : ''})!`;
+        document.getElementById('hammerTag').textContent = `${rtmTeam ? rtmTeam.rtm : 0} RTM Card(s) • Goes to ${evt.winnerId} in 8s if unused`;
 
         const btnUse = document.getElementById('btnUseRTM');
         const btnDecline = document.getElementById('btnDeclineRTM');
         btnUse.textContent = 'Use RTM Card!';
         btnUse.disabled = false;
         btnDecline.disabled = false;
-        if (state.myTeamId === evt.rtmOwnerId || (state.role === 'host' && rtmTeam.isLocal)) {
+        if (rtmTeam && (state.myTeamId === evt.rtmOwnerId || (state.role === 'host' && rtmTeam.isLocal))) {
           rtmActions.classList.remove('hidden');
           btnUse.onclick = () => {
             btnUse.disabled = true;
@@ -3698,6 +3699,7 @@
         }
         addFeed(`<span class="text-emerald-400 font-bold">SOLD${evt.viaRTM ? ' (RTM)' : ''}:</span> ${evt.player.name} → <strong>${evt.teamId}</strong> (${fmtCr(evt.price)})`);
         renderSoldUnsoldTab();
+        renderLiveTeamsPurseBar();
         updateHUD();
         updateRightTabs();
       }
@@ -4278,7 +4280,7 @@
     function pruneStaleVoiceCalls() {
       const validPids = new Set();
       (state.participants || []).forEach(p => {
-        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host') validPids.add(p.peerId);
+        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host' && !p.peerId.startsWith('mqtt-')) validPids.add(p.peerId);
       });
       if (state.roomCode) validPids.add('iplpro-' + state.roomCode);
       Object.keys(state.mediaCalls || {}).forEach(pid => {
@@ -4355,7 +4357,7 @@
       const targetPeerIds = new Set();
 
       (state.participants || []).forEach(p => {
-        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host' && p.peerId !== myPeerId) {
+        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host' && !p.peerId.startsWith('mqtt-') && p.peerId !== myPeerId) {
           targetPeerIds.add(p.peerId);
         }
       });
@@ -4850,6 +4852,7 @@
       try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
       document.getElementById('hammerOverlay').classList.add('hidden');
       document.getElementById('rtmPromptActions').classList.add('hidden');
+      document.getElementById('rtmRaiseActions').classList.add('hidden');
       clearOldResultsUI();
       setLobbyRoomLocked(false);
       document.getElementById('screenAuction').classList.add('hidden');
@@ -4915,6 +4918,7 @@
         document.getElementById('tabPool').classList.toggle('hidden', target !== 'pool');
         document.getElementById('tabSoldUnsold').classList.toggle('hidden', target !== 'soldunsold');
         if (target === 'soldunsold') renderSoldUnsoldTab();
+        if (target === 'teams') updateRightTabs();
       });
     });
 
