@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IPL Auction Pro 2026 — Play Live Cricket Auction With Friends</title>
-  <meta name="description" content="Play IPL 2026 Mega &amp; Mini Auction Simulator online with friends! Create a private room, pick your IPL franchise, bid on 330+ capped &amp; uncapped players, use RTM cards, and simulate the season." />
+  <meta name="description" content="Play IPL 2026 Mega &amp; Mini Auction Simulator online with friends! Create a private room, pick your IPL franchise, bid on 320+ capped &amp; uncapped players, use RTM cards, and simulate the season." />
   <meta name="keywords" content="IPL Auction Game, IPL 2026 Mock Auction, Cricket Auction Simulator, Play IPL Auction Online with Friends, Mega Auction Simulator" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="IPL Auction Pro 2026 — Play Live Cricket Auction With Friends" />
-  <meta property="og:description" content="Create a private room, pick your IPL team, and bid live with friends on 330+ capped &amp; uncapped IPL 2026 players." />
+  <meta property="og:description" content="Create a private room, pick your IPL team, and bid live with friends on 320+ capped &amp; uncapped IPL 2026 players." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="IPL Auction Pro 2026 — Live Cricket Auction Simulator" />
-  <meta name="twitter:description" content="Create a private room, pick your IPL team, and bid live with friends on 330+ IPL 2026 players." />
+  <meta name="twitter:description" content="Create a private room, pick your IPL team, and bid live with friends on 320+ IPL 2026 players." />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
@@ -100,7 +100,7 @@
             Create a Room &amp; Let Friends <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-orange-500">Join &amp; Bid Live</span>
           </h2>
           <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Share your Private Room Code with friends! Each friend joins from their own phone or laptop, picks their own IPL team, and places bids live on all 330+ registered IPL 2026 players.
+            Share your Private Room Code with friends! Each friend joins from their own phone or laptop, picks their own IPL team, and places bids live on all 320+ registered IPL 2026 players.
           </p>
         </div>
       </div>
@@ -180,7 +180,7 @@
                   <select id="selectPoolSize" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:border-amber-400 focus:outline-none">
                     <option value="quick">Quick (80 Players • Min 12)</option>
                     <option value="standard">Standard (140 Players • Min 15)</option>
-                    <option value="full" selected>All Registered Players (330+ • Min 18)</option>
+                    <option value="full" selected>All Registered Players (320+ • Min 18)</option>
                   </select>
                 </div>
                 <div>
@@ -291,15 +291,10 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div class="flex items-center gap-2">
                 <span id="stageSetBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Marquee Set</span>
-                <span id="stagePlayerCounter" class="text-xs text-slate-400 font-medium">Player 1 of 90</span>
+                <span id="stagePlayerCounter" class="text-xs text-slate-400 font-medium">Player 1 of -</span>
               </div>
               <div class="flex items-center gap-2">
                 <span id="biddingWarBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">🔥 BIDDING WAR</span>
-                <div id="hostLiveTimerWrap" class="hidden flex items-center gap-0.5 bg-slate-900/90 border border-slate-700/80 rounded-lg p-0.5" title="Change Bid Timer Speed">
-                  <button type="button" data-live-sec="6" class="live-timer-btn px-2 py-0.5 rounded text-[11px] font-bold text-slate-300">6s</button>
-                  <button type="button" data-live-sec="10" class="live-timer-btn px-2 py-0.5 rounded text-[11px] font-bold text-slate-300">10s</button>
-                  <button type="button" data-live-sec="15" class="live-timer-btn px-2 py-0.5 rounded text-[11px] font-bold text-slate-300">15s</button>
-                </div>
                 <button id="btnPauseAuction" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1">
                   <i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause</span>
                 </button>
@@ -653,7 +648,7 @@
         <li><strong>Smart Bid Increments:</strong> Up to ₹1 Cr (+₹5L), ₹1–2 Cr (+₹10L), ₹2–5 Cr (+₹20L), above ₹5 Cr (+₹25L).</li>
         <li><strong>RTM (Right to Match):</strong> If your franchise's former player is won by another team, you can use an RTM card to match the winning bid!</li>
         <li><strong>Max Bid Guard:</strong> The game reserves ₹30L per remaining mandatory slot so you never run out of funds before completing your minimum squad.</li>
-        <li><strong>Season Simulator:</strong> Once the auction wraps up, simulate a full 14-match league + Playoffs to see if your squad wins the trophy!</li>
+        <li><strong>Season Simulator:</strong> Once the auction wraps up, simulate a double round-robin league + a Final between the top 2 teams to see if your squad wins the trophy!</li>
       </ul>
       <button id="btnGotItRules" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">Got It, Let's Bid!</button>
     </div>
@@ -684,6 +679,7 @@
 
   <script>
   (function() {
+    const ORIGINAL_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
     // ==================== DATA: 10 IPL FRANCHISES ====================
     const TEAMS = [
       { id: 'CSK', name: 'Chennai Super Kings', color: '#facc15', bg: 'from-yellow-500/20 to-amber-600/20', border: 'border-yellow-400/50', bias: { exp: 1.25, role: 'AR' }, desc: 'Chepauk Fortress • Targets experienced finishers & spin depth.', retained: ['Ruturaj Gaikwad', 'Sanju Samson'] },
@@ -698,7 +694,7 @@
       { id: 'LSG', name: 'Lucknow Super Giants', color: '#06b6d4', bg: 'from-cyan-500/20 to-blue-600/20', border: 'border-cyan-400/50', bias: { exp: 1.05, role: 'AR' }, desc: 'Ekana Defenders • Focuses on tall fast bowlers & middle-order steel.', retained: ['Rishabh Pant', 'Nicholas Pooran'] }
     ];
 
-    // ==================== DATA: 90 PLAYER AUCTION POOL ====================
+    // ==================== DATA: 329 PLAYER AUCTION POOL ====================
     const RAW_PLAYERS = [
       // Set 1: Marquee (14)
       { name: 'Virat Kohli', role: 'BAT', nat: 'IND', base: 2.0, bat: 96, bowl: 25, exp: 99, prev: 'RCB', set: 'Marquee' },
@@ -1063,7 +1059,7 @@
     function genRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = 'IPL';
-      for (let i = 0; i < 3; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
       return code;
     }
 
@@ -1268,7 +1264,6 @@
       document.getElementById('draftWinnerMeta').textContent = '-';
       document.getElementById('xiWinnerName').textContent = '-';
       document.getElementById('xiWinnerMeta').textContent = '-';
-      clearOldResultsUI();
       document.getElementById('chatMessagesList').innerHTML = '<div class="text-center text-[11px] text-slate-500 py-4">Send a message or turn on your mic to talk with friends!</div>';
     }
 
@@ -1281,6 +1276,7 @@
           clearSession();
           return false;
         }
+        if (s.screen === 'results') { clearSession(); return false; }
         Object.assign(state, {
           roomCode: s.roomCode,
           role: s.role,
@@ -1309,6 +1305,7 @@
         });
 
         document.getElementById('inputMyName').value = state.myName;
+        state.joinedOnce = (s.role === 'guest');
         document.getElementById('selectMyTeam').value = state.myTeamId;
         document.getElementById('roomChatSection').classList.remove('hidden');
 
@@ -1338,16 +1335,12 @@
           // Lobby Waiting Lounge
           document.getElementById('displayRoomCode').textContent = state.roomCode;
           document.getElementById('roomCodePill').classList.remove('hidden');
-          const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : 'https://your-hosted-link.com/ipl_auction_pro.html');
-          document.getElementById('inputShareLink').value = baseUrl + '#room=' + state.roomCode;
+          const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : '');
+          document.getElementById('inputShareLink').value = (baseUrl ? baseUrl + '#room=' + state.roomCode : 'Room Code: ' + state.roomCode + ' (host this file online to get a link)');
           document.getElementById('roomLinkBox').classList.remove('hidden');
           document.getElementById('hostStartWrap').classList.toggle('hidden', state.role !== 'host');
           document.getElementById('guestWaitBanner').classList.toggle('hidden', state.role !== 'guest');
           document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${state.roomCode}`;
-          const gBanner = document.getElementById('guestWaitBanner');
-          if (gBanner) gBanner.textContent = 'Connected! Waiting for the Host to start the auction...';
-          const cBadge = document.getElementById('connStatusBadge');
-          if (cBadge) cBadge.textContent = `🟢 Live in Room ${state.roomCode}`;
           setLobbyRoomLocked(true);
           renderWaitingLounge();
         }
@@ -1359,6 +1352,13 @@
     }
 
     // ==================== HELPERS ====================
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const cleanName = (s, fb = 'Friend') => String(s == null ? '' : s).replace(/[<>&"'`\\]/g, '').trim().slice(0, 18) || fb;
+    function senderOwnsTeam(msg, fromConn, teamId) {
+      if (!fromConn) return true;
+      const p = state.participants.find(x => x.clientId && x.clientId === msg.clientId);
+      return !!p && !p.isSpectator && p.teamId === teamId && (!p.peerId || p.peerId === fromConn.peer || p.peerId === 'tab');
+    }
     const fmtCr = (val) => val >= 1 ? `₹${val.toFixed(2)} Cr` : `₹${Math.round(val * 100)} L`;
 
     function getNextBidAmount(current, hasBids, base) {
@@ -1434,10 +1434,9 @@
     const PEER_CONFIG = {
       debug: 0,
       config: {
-        iceCandidatePoolSize: 4,
+        iceCandidatePoolSize: 2,
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
           { urls: 'stun:stun.cloudflare.com:3478' },
           {
             urls: 'turn:openrelay.metered.ca:80',
@@ -1465,9 +1464,49 @@
       if (locked) {
         document.getElementById('activeRoleLabel').textContent = state.role === 'host' ? 'Host • Room Live' : 'Joined Friend Room';
         document.getElementById('activeRoomInfoText').textContent = `Room ${state.roomCode} • ${state.myTeamId} (${state.myName})`;
-        document.getElementById('btnLeaveRoomLobby').textContent = state.role === 'host' ? 'Close Room' : 'Leave Room';
+        document.getElementById('btnLeaveRoomLobby').textContent = 'Leave Room';
         document.getElementById('inputEditMyName').value = state.myName;
       }
+    }
+
+    function recoverAdvance() {
+      if (state.role !== 'host' || state.auctionClosed) return;
+      clearTimeout(state.rtmTimeout);
+      const p = state.currentPlayer;
+      if (p && !Object.values(state.teams || {}).some(t => (t.squad || []).some(x => x.id === p.id)) && !state.unsoldPool.some(x => x.id === p.id)) state.unsoldPool.push(p);
+      state.rtmPending = null;
+      state.rtmResolved = true;
+      state.inHammer = false;
+      state.currentIndex++;
+      loadNextPlayer();
+    }
+
+    const wd = { sig: '', at: Date.now() };
+    function hostWatchdog() {
+      if (state.role !== 'host' || state.auctionClosed || state.paused) { wd.at = Date.now(); return; }
+      const now = Date.now();
+      const sig = [state.currentIndex, state.inHammer, state.timer, state.currentBid, !!state.rtmPending, state.currentPlayer ? state.currentPlayer.id : ''].join('|');
+      if (sig !== wd.sig) { wd.sig = sig; wd.at = now; return; }
+      const idle = now - wd.at;
+      try {
+        if (state.rtmPending) {
+          if (idle > 14000) {
+            wd.at = now;
+            clearTimeout(state.rtmTimeout);
+            const w = state.teams[state.highestBidder];
+            const p = state.currentPlayer;
+            state.rtmResolved = true;
+            state.rtmPending = null;
+            if (w && p) hostFinalizeSale(w, p, state.currentBid, false); else recoverAdvance();
+          }
+        } else if (state.inHammer) {
+          if (idle > 6000) { wd.at = now; recoverAdvance(); }
+        } else if (idle > 5000) {
+          wd.at = now;
+          if (state.bidEndsAt && now > state.bidEndsAt) triggerHammer();
+          else { startTimer(); onTimerTick(); }
+        }
+      } catch (err) { console.error('Watchdog error', err); wd.at = now; }
     }
 
     function startAutoSyncLoop() {
@@ -1479,12 +1518,9 @@
           if (screen === 'lobby' && state.guestConns.some(c => c && c.open)) {
             sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
           } else if (screen === 'auction') {
+            hostWatchdog();
             if (!state.paused && !state.inHammer && state.bidEndsAt > 0 && Date.now() > state.bidEndsAt + 1200) {
               triggerHammer();
-            } else if (state.inHammer && !state.rtmPending && state._hammerAt && (Date.now() - state._hammerAt > 2800)) {
-              state._hammerAt = 0;
-              state.currentIndex++;
-              loadNextPlayer();
             } else if ((state.paused || state.inHammer) && state.guestConns.some(c => c && c.open)) {
               sendToAllGuests({
                 type: 'HEARTBEAT',
@@ -1501,18 +1537,26 @@
           const staleTick = tickAge > 3500;
           if (connDead || staleTick) {
             if (!state.hostLostSince) state.hostLostSince = Date.now();
-            if (tickAge > 6500 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-              if (!state._fullPeerReconnAt || Date.now() - state._fullPeerReconnAt > 6000) {
-                state._fullPeerReconnAt = Date.now();
-                startGuestPeer(state.roomCode, true);
-              }
-            } else if (connDead) {
+            if (connDead || tickAge > 11000) {
               reconnectGuestDataChannel(state.roomCode);
             } else {
               sendToHost({ type: 'REQUEST_RESYNC' });
             }
 
-            // Keep trying to reconnect to the room Host; never hijack Host role
+            const lostMs = Date.now() - state.hostLostSince;
+            if (!state.joinedOnce && lostMs >= 15000 && !state._joinWarned) {
+              state._joinWarned = true;
+              showToast('Cannot reach room ' + state.roomCode + '. Check the code and make sure the Host is online.', 'error');
+              document.getElementById('joinStatusText').textContent = 'Room not reachable. Check the code / Host online?';
+            }
+            const hostCid = state.participants[0] ? state.participants[0].clientId : null;
+            const guestCandidates = (state.participants || []).filter(p => p.clientId !== hostCid && !p.isSpectator && p.teamId !== 'SPEC' && p.teamId !== 'UNPICKED');
+            const myRank = guestCandidates.findIndex(p => p.clientId === state.clientId);
+            const electDelay = 12000 + (myRank >= 0 ? myRank : 0) * 3500;
+            if (lostMs >= electDelay && state.joinedOnce && !state.isSpectator) {
+              promoteSelfToHost('Host unreachable — continuing live!', null);
+              return;
+            }
           } else {
             state.hostLostSince = 0;
             if (screen === 'lobby') {
@@ -1537,7 +1581,7 @@
         document.getElementById('hostEndControls')?.classList.toggle('hidden', !isHost);
         const btnReset = document.getElementById('btnResetGame');
         if (btnReset) {
-          btnReset.innerHTML = isHost ? '<i data-lucide="power" class="w-3.5 h-3.5"></i><span>Close Room</span>' : '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
+          btnReset.innerHTML = '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
           if (window.lucide) lucide.createIcons();
         }
       }
@@ -1596,6 +1640,7 @@
         }
       }
 
+      Object.values(state.teams || {}).forEach(t => { t.isLocal = (t.id === state.myTeamId); });
       syncRoleControlsUI();
       showToast(`👑 ${reason}`, 'info');
       addFeed(`<span class="text-amber-300 font-bold">👑 ${state.myName} took over as Host — auction continues live!</span>`);
@@ -1648,19 +1693,15 @@
               showToast(`Room ${code} is live!`, 'success');
             } else {
               sendToAllGuests({ type: 'HOST_RECONNECTED' });
-              if (state.micActive) {
-                setTimeout(() => callAllRoomPeers(), 400);
-              }
-              showToast(`Room ${code} restored live!`, 'info');
+              showToast(`Room ${code} restored! Tap Mic Off to rejoin voice.`, 'info');
             }
           });
           state.peer.on('connection', (conn) => {
             if (!state.guestConns.includes(conn)) state.guestConns.push(conn);
             conn.on('data', (data) => handleIncomingMessage(data, conn));
-            const onHostConnOpen = () => {
+            conn.on('open', () => {
               try {
-                if (state.participants[0]) state.participants[0].isHost = true;
-                conn.send({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
+                conn.send({ type: 'LOBBY_SYNC', participants: state.participants });
                 if (isRestore) conn.send({ type: 'HOST_RECONNECTED' });
                 if (getCurrentScreenName() === 'auction') {
                   conn.send({
@@ -1678,9 +1719,7 @@
                   }
                 }
               } catch(e) {}
-            };
-            if (conn.open) onHostConnOpen();
-            else conn.on('open', onHostConnOpen);
+            });
             conn.on('close', () => {
               state.guestConns = state.guestConns.filter(c => c !== conn);
             });
@@ -1694,11 +1733,24 @@
           state.peer.on('error', (err) => {
             if (err && err.type === 'peer-unavailable') return;
             if (err && err.type === 'unavailable-id') {
-              state.hostRetryCount = (state.hostRetryCount || 0) + 1;
-              document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting Host...';
-              setTimeout(() => {
-                if (state.role === 'host' && state.roomCode === code) startHostPeer(code, true);
-              }, 1200);
+              if ((state.promotingHost || isRestore) && state.hostRetryCount < 4) {
+                state.hostRetryCount++;
+                document.getElementById('connStatusBadge').textContent = '🟡 Reclaiming Host room...';
+                setTimeout(() => {
+                  if (state.role === 'host') startHostPeer(code, true);
+                }, 1300);
+                return;
+              }
+              if (!isRestore && !state.promotingHost && getCurrentScreenName() === 'lobby' && state.participants.length <= 1) {
+                showToast('Room code already in use. Please create the room again.', 'error');
+                leaveCurrentRoom(true);
+                return;
+              }
+              state.promotingHost = false;
+              state.hostRetryCount = 0;
+              state.role = 'guest';
+              syncRoleControlsUI();
+              startGuestPeer(code, true);
               return;
             }
             document.getElementById('connStatusBadge').textContent = '🟡 Connection notice: ' + (err.type || 'offline');
@@ -1714,17 +1766,17 @@
     function openHostRoom() {
       state.role = 'host';
       state.roomCode = genRoomCode();
-      state.myName = document.getElementById('inputMyName').value.trim() || 'Host';
+      state.myName = cleanName(document.getElementById('inputMyName').value, 'Host');
       state.myTeamId = document.getElementById('selectMyTeam').value;
-      state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, isHost: true, peerId: 'iplpro-' + state.roomCode, clientId: state.clientId }];
+      state.participants = [{ name: state.myName, teamId: state.myTeamId, isLocal: true, peerId: 'iplpro-' + state.roomCode, clientId: state.clientId }];
       state.guestConns = [];
       state.teams = {};
       state.kickedClientIds = new Set();
 
       document.getElementById('displayRoomCode').textContent = state.roomCode;
       document.getElementById('roomCodePill').classList.remove('hidden');
-      const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : 'https://your-hosted-link.com/ipl_auction_pro.html');
-      document.getElementById('inputShareLink').value = baseUrl + '#room=' + state.roomCode;
+      const baseUrl = (location.protocol.startsWith('http') ? location.href.split('#')[0].split('?')[0] : '');
+      document.getElementById('inputShareLink').value = (baseUrl ? baseUrl + '#room=' + state.roomCode : 'Room Code: ' + state.roomCode + ' (host this file online to get a link)');
       try { history.replaceState(null, '', '#room=' + state.roomCode); } catch(e) {}
       document.getElementById('roomLinkBox').classList.remove('hidden');
       document.getElementById('hostStartWrap').classList.remove('hidden');
@@ -1784,93 +1836,77 @@
 
     function startGuestPeer(code, isRestore = false) {
       document.getElementById('roomChatSection').classList.remove('hidden');
-      document.getElementById('connStatusBadge').textContent = `🟡 Connecting to Room ${code}...`;
       startAutoSyncLoop();
       if (typeof Peer !== 'undefined') {
         try {
           if (state.peer) state.peer.destroy();
           state.peer = new Peer(undefined, PEER_CONFIG);
           state.peer.on('call', (call) => handleIncomingVoiceCall(call));
-          let peerOpened = false;
-          setTimeout(() => {
-            if (!peerOpened && state.role === 'guest' && state.roomCode === code) {
-              startGuestPeer(code, isRestore);
-            }
-          }, 4000);
           state.peer.on('open', () => {
-            peerOpened = true;
             let attempts = 0;
             const connectToHost = () => {
-              if (state.role !== 'guest' || state.roomCode !== code || !state.peer || state.peer.destroyed) return;
               attempts++;
-              if (state.hostConn) {
-                try { state.hostConn.close(); } catch(e) {}
-              }
               const conn = state.peer.connect('iplpro-' + code, { reliable: true, serialization: 'json' });
               state.hostConn = conn;
               let opened = false;
 
-              const onGuestConnOpen = () => {
-                if (opened) return;
+              conn.on('open', () => {
                 opened = true;
                 clearTimeout(state.connWatchdog);
+                document.getElementById('connStatusBadge').textContent = `🟢 Connected to Room ${code}`;
                 document.getElementById('connStatusBadge').textContent = `🟢 Live in Room ${code}`;
                 const sendJoin = () => {
                   if (conn.open) {
-                    conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
-                    if (getCurrentScreenName() === 'auction') {
-                      conn.send({ type: 'REQUEST_RESYNC' });
-                    }
+                  conn.send({ type: 'JOIN_REQ', name: state.myName, teamId: state.myTeamId, clientId: state.clientId });
+                  if (getCurrentScreenName() === 'auction') {
+                    if (conn.open) conn.send({ type: 'REQUEST_RESYNC' });
                   }
+                }
                 };
                 sendJoin();
                 clearInterval(state.joinRetryInterval);
-                state.joinRetryInterval = setInterval(sendJoin, 600);
+                clearTimeout(state.connWatchdog);
+                state.joinRetryInterval = setInterval(sendJoin, 800);
                 if (state.queuedBid && (Date.now() - state.queuedBid.ts < 8000) && state.currentPlayer && state.currentPlayer.id === state.queuedBid.playerId) {
                   const qb = state.queuedBid;
                   state.queuedBid = null;
                   conn.send({ type: 'BID_REQ', teamId: qb.teamId, clientId: state.clientId });
                 }
-              };
-              if (conn.open) onGuestConnOpen();
-              else conn.on('open', onGuestConnOpen);
+              });
 
               conn.on('data', (data) => handleIncomingMessage(data, null));
               conn.on('close', () => {
-                if (state.hostConn === conn) {
-                  document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting to Host...';
-                  if (state.role === 'guest' && state.roomCode === code) {
-                    setTimeout(() => {
-                      if (state.role === 'guest' && state.roomCode === code && (!state.hostConn || !state.hostConn.open)) {
-                        connectToHost();
-                      }
-                    }, 500);
-                  }
+                document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting to Host...';
+                if (state.role === 'guest' && state.roomCode) {
+                  setTimeout(() => {
+                    if (state.role === 'guest' && (!state.hostConn || !state.hostConn.open)) {
+                      connectToHost();
+                    }
+                  }, 600);
                 }
               });
               conn.on('error', () => {
-                document.getElementById('joinStatusText').textContent = 'Connecting... retrying...';
+                document.getElementById('joinStatusText').textContent = 'Connection error. Retrying...';
               });
 
               clearTimeout(state.connWatchdog);
               state.connWatchdog = setTimeout(() => {
-                if (!opened && state.role === 'guest' && state.roomCode === code) {
-                  document.getElementById('joinStatusText').textContent = `Connecting to ${code} (attempt ${attempts + 1})...`;
+                if (!opened && state.role === 'guest' && attempts < 4) {
+                  document.getElementById('joinStatusText').textContent = `Retrying connection to ${code} (${attempts}/3)...`;
                   connectToHost();
                 }
-              }, 2500);
+              }, 4500);
             };
             connectToHost();
           });
           state.peer.on('error', (err) => {
             if (err.type === 'peer-unavailable') {
               document.getElementById('connStatusBadge').textContent = `🟡 Waiting for Host (${code})...`;
-              clearTimeout(state._peerUnavailTimer);
-              state._peerUnavailTimer = setTimeout(() => {
+              setTimeout(() => {
                 if (state.role === 'guest' && state.roomCode === code && (!state.hostConn || !state.hostConn.open)) {
                   reconnectGuestDataChannel(code);
                 }
-              }, 1600);
+              }, 800);
             } else {
               document.getElementById('connStatusBadge').textContent = '🟡 Reconnecting...';
             }
@@ -1888,10 +1924,11 @@
       const code = rawJoinVal.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
       if (code.length < 4) { showToast('Enter a valid Room Code', 'error'); return; }
       state.role = 'guest';
+      state._joinWarned = false;
       state.roomCode = code;
-      state.myName = document.getElementById('inputMyName').value.trim() || 'Friend';
+      state.myName = cleanName(document.getElementById('inputMyName').value, 'Friend');
       state.myTeamId = 'UNPICKED';
-      state.participants = [];
+      state.participants = [{ name: state.myName, teamId: 'UNPICKED', isLocal: true, clientId: state.clientId }];
 
       document.getElementById('displayRoomCode').textContent = code;
       document.getElementById('roomCodePill').classList.remove('hidden');
@@ -1944,7 +1981,7 @@
               if (state.mediaCalls[oldPid]) { try { state.mediaCalls[oldPid].close(); } catch(e) {} delete state.mediaCalls[oldPid]; }
               existing.peerId = fromConn.peer;
             }
-            if (existing.teamId === 'UNPICKED' && msg.teamId && msg.teamId !== 'UNPICKED') {
+            if (existing.teamId === 'UNPICKED' && msg.teamId && msg.teamId !== 'UNPICKED' && (msg.teamId === 'SPEC' || TEAMS.some(t => t.id === msg.teamId))) {
               const takenNow = state.participants.some(x => x.clientId !== existing.clientId && !x.isSpectator && x.teamId === msg.teamId);
               if (msg.teamId === 'SPEC' || !takenNow) {
                 existing.teamId = msg.teamId;
@@ -1954,8 +1991,7 @@
             }
             if (fromConn && fromConn.open) {
               try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: existing.teamId, isSpectator: !!existing.isSpectator }); } catch(e) {}
-              sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
-              renderWaitingLounge();
+              try { fromConn.send({ type: 'LOBBY_SYNC', participants: state.participants }); } catch(e) {}
               if (state.auctionClosed || getCurrentScreenName() === 'results') {
                 try { fromConn.send({ type: 'AUCTION_END', teams: state.teams }); } catch(e) {}
               } else if (getCurrentScreenName() === 'auction') {
@@ -1982,7 +2018,7 @@
             return;
           }
 
-          let chosenTeam = msg.teamId || 'UNPICKED';
+          let chosenTeam = (msg.teamId === 'SPEC' || msg.teamId === 'UNPICKED' || TEAMS.some(t => t.id === msg.teamId)) ? msg.teamId : 'UNPICKED';
           let isSpec = chosenTeam === 'SPEC';
           const taken = new Set(state.participants.filter(p => !p.isSpectator && p.teamId !== 'SPEC' && p.teamId !== 'UNPICKED').map(p => p.teamId));
 
@@ -2006,14 +2042,16 @@
           // If auction is live and a team with this exact owner name exists, let them resume their team seamlessly!
           if (getCurrentScreenName() === 'auction' && chosenTeam === 'UNPICKED' && msg.name) {
             const matchTeam = Object.values(state.teams).find(t => t.owner && t.owner.toLowerCase() === msg.name.trim().toLowerCase());
+            const holderOnline = (x) => x.isLocal || state.guestConns.some(c => c && c.open && c.peer === x.peerId);
             if (matchTeam) {
+              state.participants = state.participants.filter(x => !(x.teamId === matchTeam.id && !x.isSpectator && !holderOnline(x)));
               chosenTeam = matchTeam.id;
               isSpec = false;
             }
           }
 
           state.participants.push({
-            name: (msg.name || 'Friend').trim(),
+            name: cleanName(msg.name || 'Friend'),
             teamId: chosenTeam,
             isSpectator: isSpec,
             isLocal: false,
@@ -2055,7 +2093,7 @@
           let p = state.participants.find(x => x.clientId === msg.clientId);
           if (!p) {
             p = {
-              name: (msg.name || 'Friend').trim(),
+              name: cleanName(msg.name || 'Friend'),
               teamId: 'UNPICKED',
               isSpectator: false,
               isLocal: false,
@@ -2064,7 +2102,7 @@
             };
             state.participants.push(p);
           }
-          const wantTeam = msg.teamId;
+          const wantTeam = (msg.teamId === 'SPEC' || TEAMS.some(t => t.id === msg.teamId)) ? msg.teamId : 'UNPICKED';
           if (wantTeam === 'SPEC') {
             p.teamId = 'SPEC';
             p.isSpectator = true;
@@ -2087,19 +2125,13 @@
           saveSession();
           sfxBid();
         } else if (msg.type === 'UPDATE_NAME') {
-          const p = state.participants.find(x => x.clientId === msg.clientId) || (fromConn && fromConn.peer ? state.participants.find(x => x.peerId === fromConn.peer) : null);
+          const p = state.participants.find(x => x.clientId === msg.clientId);
           if (p && msg.name) {
-            p.name = msg.name.trim().slice(0, 18) || p.name;
+            p.name = cleanName(msg.name) || p.name;
             if (state.teams[p.teamId]) state.teams[p.teamId].owner = p.name;
             sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
             renderWaitingLounge();
-            if (getCurrentScreenName() === 'auction') {
-              renderFriendsBidPad();
-              updateBidDisplay();
-              updateHUD();
-              broadcastStateSync();
-            }
-            saveSession(true);
+            saveSession();
           }
         } else if (msg.type === 'LEAVE_ROOM') {
           const leaver = state.participants.find(p => p.clientId === msg.clientId);
@@ -2127,7 +2159,7 @@
           saveSession();
         } else if (msg.type === 'MID_JOIN_TEAM') {
           const p = state.participants.find(x => x.clientId === msg.clientId);
-          const wantTeam = msg.teamId;
+          const wantTeam = (msg.teamId === 'SPEC' || TEAMS.some(t => t.id === msg.teamId)) ? msg.teamId : 'UNPICKED';
           if (wantTeam !== 'SPEC' && state.teams[wantTeam]) {
             if (fromConn && fromConn.open) {
               try { fromConn.send({ type: 'ERROR', text: `${wantTeam} is already taken!` }); } catch(e) {}
@@ -2139,7 +2171,7 @@
             p.isSpectator = (wantTeam === 'SPEC');
           } else {
             state.participants.push({
-              name: (msg.name || 'Friend').trim(),
+              name: cleanName(msg.name || 'Friend'),
               teamId: wantTeam,
               isSpectator: (wantTeam === 'SPEC'),
               isLocal: false,
@@ -2154,7 +2186,7 @@
                 ...baseTeam,
                 isHuman: true,
                 isLocal: false,
-                owner: (msg.name || 'Friend').trim(),
+                owner: cleanName(msg.name || 'Friend'),
                 purse: 120.0,
                 rtm: state.mode === 'mega' ? 2 : 1,
                 squad: [],
@@ -2165,7 +2197,7 @@
           if (fromConn && fromConn.open) {
             try { fromConn.send({ type: 'JOIN_ACCEPTED', assignedTeamId: wantTeam, isSpectator: wantTeam === 'SPEC' }); } catch(e) {}
           }
-          addFeed(`<span class="text-sky-400 font-bold">JOINED:</span> ${msg.name} took ${wantTeam}!`);
+          addFeed(`<span class="text-sky-400 font-bold">JOINED:</span> ${cleanName(msg.name)} took ${wantTeam}!`);
           broadcastStateSync();
           sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants });
           renderFriendsBidPad();
@@ -2190,11 +2222,11 @@
               type: 'STATE_SYNC',
               payload: {
                 currentIndex: state.currentIndex, currentPlayer: state.currentPlayer,
-                poolIds: state.pool.map(p => p.id),
                 currentBid: state.currentBid, highestBidder: state.highestBidder,
                 bidCount: state.bidCount, timer: state.timer, teams: state.teams, inHammer: state.inHammer,
                 participants: state.participants, unsoldPool: state.unsoldPool,
-                acceleratedDone: state.acceleratedDone, paused: state.paused
+                acceleratedDone: state.acceleratedDone, paused: state.paused,
+                poolIds: state.pool.map(p => p.id)
               }
             };
             if (fromConn && fromConn.open) {
@@ -2215,7 +2247,7 @@
           }
         } else if (msg.type === 'BID_REQ') {
           if (fromConn && !state.guestConns.includes(fromConn)) state.guestConns.push(fromConn);
-          executeHostBid(msg.teamId);
+          if (senderOwnsTeam(msg, fromConn, msg.teamId)) executeHostBid(msg.teamId);
           if (fromConn && fromConn.open) {
             try {
               fromConn.send({
@@ -2232,21 +2264,16 @@
               });
             } catch(e) {}
           }
-        } else if (msg.type === 'TIMER_SPEED_SYNC') {
-          if (typeof msg.timerMax === 'number') state.timerMax = msg.timerMax;
-          if (typeof msg.timer === 'number') state.timer = msg.timer;
-          updateTimerUI();
-          showToast(`⏱️ Bid timer changed to ${state.timerMax}s`, 'info');
         } else if (msg.type === 'PAUSE_SYNC') {
+          if (fromConn) return;
           state.paused = !!msg.paused;
           if (typeof msg.timer === 'number') state.timer = msg.timer;
           updateTimerUI();
-          renderFriendsBidPad();
           showToast(state.paused ? 'Auction paused by Host' : 'Auction resumed!', 'info');
         } else if (msg.type === 'CHAT_MSG') {
           appendChatMessage(msg);
           sendToAllGuests(msg);
-        } else if (msg.type === 'XI_UPDATE' && state.teams[msg.teamId]) {
+        } else if (msg.type === 'XI_UPDATE' && state.teams[msg.teamId] && Array.isArray(msg.mainXI) && Array.isArray(msg.impactIds) && senderOwnsTeam(msg, fromConn, msg.teamId)) {
           state.teams[msg.teamId].mainXI = msg.mainXI;
           state.teams[msg.teamId].impactIds = msg.impactIds;
           sendToAllGuests({ type: 'XI_SYNC', teamId: msg.teamId, mainXI: msg.mainXI, impactIds: msg.impactIds });
@@ -2254,8 +2281,11 @@
             renderAllRankings();
             renderXIBuilder();
           }
+        } else if (msg.type === 'SEASON_REQ') {
+          if (getCurrentScreenName() === 'results') simulateSeason();
         } else if (msg.type === 'RTM_DECISION') {
           if (state.rtmResolved || !state.rtmPending) return;
+          if (msg.teamId !== state.rtmPending.rtmOwnerId || !senderOwnsTeam(msg, fromConn, msg.teamId)) return;
           state.rtmResolved = true;
           const pending = state.rtmPending;
           state.rtmPending = null;
@@ -2281,6 +2311,7 @@
           document.getElementById('joinStatusText').textContent = `${msg.teamId} is already taken! Pick an available team or Spectator.`;
           showToast(`${msg.teamId} is already taken! Select another team.`, 'error');
         } else if (msg.type === 'JOIN_ACCEPTED') {
+          state.joinedOnce = true;
           clearInterval(state.joinRetryInterval);
           state.isSpectator = !!msg.isSpectator || msg.assignedTeamId === 'SPEC';
           state.myTeamId = msg.assignedTeamId;
@@ -2299,12 +2330,6 @@
           state.participants = msg.participants;
           const me = (state.participants || []).find(p => p.clientId === state.clientId);
           if (me) {
-            if (state._nameEdited && state.myName && me.name !== state.myName) {
-              me.name = state.myName;
-              sendToHost({ type: 'UPDATE_NAME', clientId: state.clientId, name: state.myName });
-            } else if (me.name && me.name !== state.myName) {
-              state.myName = me.name;
-            }
             if (me.teamId === 'UNPICKED' && state.myTeamId && state.myTeamId !== 'UNPICKED') {
               sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, name: state.myName, teamId: state.myTeamId });
             } else {
@@ -2318,22 +2343,6 @@
           applyGuestStart(msg.payload);
         } else if (msg.type === 'TICK') {
           applyGuestTick(msg);
-        } else if (msg.type === 'NEXT_PLAYER') {
-          state.lastTickAt = Date.now();
-          state.hostLostSince = 0;
-          state.inHammer = false;
-          state.currentIndex = msg.currentIndex;
-          state.currentPlayer = msg.currentPlayer;
-          state.currentBid = msg.currentBid;
-          state.highestBidder = null;
-          state.bidCount = 0;
-          state.timer = msg.timer;
-          document.getElementById('hammerOverlay').classList.add('hidden');
-          document.getElementById('rtmPromptActions').classList.add('hidden');
-          renderStage();
-          updateHUD();
-          updateRightTabs();
-          updateTimerUI();
         } else if (msg.type === 'STATE_SYNC') {
           applyGuestStateSync(msg.payload);
         } else if (msg.type === 'HOST_RECONNECTED') {
@@ -2350,10 +2359,11 @@
         } else if (msg.type === 'HAMMER_EVENT') {
           applyGuestHammer(msg.payload);
         } else if (msg.type === 'AUCTION_END') {
+          if (getCurrentScreenName() === 'results') return;
           state.teams = msg.teams;
           finishAuction();
         } else if (msg.type === 'CHAT_MSG') {
-          appendChatMessage(msg);
+          if (msg.clientId !== state.clientId) appendChatMessage(msg);
         } else if (msg.type === 'XI_SYNC' && state.teams[msg.teamId]) {
           state.teams[msg.teamId].mainXI = msg.mainXI;
           state.teams[msg.teamId].impactIds = msg.impactIds;
@@ -2381,7 +2391,7 @@
           leaveCurrentRoom(true);
           showToast('Room was closed by the Host.', 'info');
         } else if (msg.type === 'KICKED') {
-          if ((msg.targetClientId && msg.targetClientId === state.clientId) || (msg.targetTeamId && msg.targetTeamId === state.myTeamId)) {
+          if ((msg.targetClientId && msg.targetClientId === state.clientId) || (!msg.targetClientId && msg.targetTeamId && msg.targetTeamId === state.myTeamId && state.myTeamId !== 'SPEC' && state.myTeamId !== 'UNPICKED')) {
             clearTimers();
             clearInterval(state.joinRetryInterval);
             clearInterval(state.autoSyncInterval);
@@ -2404,6 +2414,13 @@
             document.getElementById('connStatusBadge').textContent = 'Removed from room by Host.';
             showToast('You were removed from the room by the Host.', 'error');
           }
+        } else if (msg.type === 'PAUSE_SYNC') {
+          state.paused = !!msg.paused;
+          if (typeof msg.timer === 'number') state.timer = msg.timer;
+          updateTimerUI();
+          showToast(state.paused ? 'Auction paused by Host' : 'Auction resumed!', 'info');
+        } else if (msg.type === 'SEASON_RESULT') {
+          if (msg.res && msg.champId && state.teams[msg.champId]) applySeasonResult(msg.res, msg.champId);
         } else if (msg.type === 'ERROR') {
           showToast(msg.text, 'error');
         }
@@ -2430,6 +2447,7 @@
       }
 
       if (getCurrentScreenName() !== 'lobby' && state.teams[teamId]) {
+        state.pool.push(...(state.teams[teamId].squad || []).filter(p => !p.retained).map(({ soldPrice, viaRTM, ...pl }) => pl));
         delete state.teams[teamId];
         if (state.highestBidder === teamId && state.currentPlayer) {
           state.highestBidder = null;
@@ -2535,8 +2553,7 @@
       const list = document.getElementById('waitingLoungeList');
       document.getElementById('friendsCountLabel').textContent = state.participants.length;
       if (state.participants.length === 0) {
-        const msg = state.role === 'guest' ? '🟡 Connecting to Host & loading room players...' : 'No players yet.';
-        list.innerHTML = `<div class="text-center text-xs text-amber-300/90 py-14 font-semibold">${msg}</div>`;
+        list.innerHTML = `<div class="text-center text-xs text-slate-500 py-14">No players yet.</div>`;
         return;
       }
       list.innerHTML = '';
@@ -2551,7 +2568,7 @@
           <div class="flex items-center gap-2.5">
             <span class="w-6 h-6 rounded-lg flex items-center justify-center font-black text-slate-950" style="background:${badgeColor}">${idx + 1}</span>
             <div>
-              <div class="font-bold text-white">${p.name} ${(p.isHost || (idx === 0 && state.role === 'host')) ? '<span class="text-[10px] text-amber-400">(HOST)</span>' : ''}</div>
+              <div class="font-bold text-white">${p.name} ${idx === 0 ? '<span class="text-[10px] text-amber-400">(HOST)</span>' : ''}</div>
               <div class="text-[10px] text-slate-400">${isSpec ? 'Spectator' : (p.isLocal ? 'This Device' : 'Remote Friend')}</div>
             </div>
           </div>
@@ -2663,8 +2680,8 @@
         const j = Math.floor(Math.random() * (i + 1));
         [available[i], available[j]] = [available[j], available[i]];
       }
-      if (state.poolSize === 'quick') available = available.slice(0, 80);
-      else if (state.poolSize === 'standard') available = available.slice(0, 140);
+      const sizeCap = state.poolSize === 'quick' ? 80 : (state.poolSize === 'standard' ? 140 : available.length);
+      available = available.slice(0, Math.max(sizeCap, Object.keys(teams).length * state.minSquad + 10));
 
       state.pool = available;
       state.unsoldPool = [];
@@ -2742,7 +2759,7 @@
       document.getElementById('screenResults').classList.add('hidden');
       document.getElementById('screenAuction').classList.remove('hidden');
       document.getElementById('btnResetGame').classList.remove('hidden');
-      document.getElementById('btnResetGame').innerHTML = state.role === 'host' ? '<i data-lucide="power" class="w-3.5 h-3.5"></i><span>Close Room</span>' : '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
+      document.getElementById('btnResetGame').innerHTML = '<i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Leave Room</span>';
       if (window.lucide) lucide.createIcons();
       document.getElementById('hudRoomCode').textContent = state.roomCode;
       document.getElementById('auctionFeed').innerHTML = '';
@@ -2751,8 +2768,6 @@
       const isHost = state.role === 'host';
       document.getElementById('hostHammerSkipWrap').classList.toggle('hidden', !isHost);
       document.getElementById('btnPauseAuction').classList.toggle('hidden', !isHost);
-      document.getElementById('hostLiveTimerWrap').classList.toggle('hidden', !isHost);
-      syncLiveTimerButtons();
       document.getElementById('hostEndControls').classList.toggle('hidden', !isHost);
 
       keepScreenAwake();
@@ -2760,6 +2775,7 @@
     }
 
     function loadNextPlayer() {
+      if (state.auctionClosed) return;
       clearTimers();
       state.inHammer = false;
       state.rtmPending = null;
@@ -2782,6 +2798,7 @@
       }
 
       const p = state.pool[state.currentIndex];
+      if (!p) { sendToAllGuests({ type: 'AUCTION_END', teams: state.teams }); finishAuction(); return; }
       state.currentPlayer = p;
       state.currentBid = p.base;
       state.highestBidder = null;
@@ -2789,13 +2806,7 @@
       state.timer = state.timerMax;
       state.bidEndsAt = Date.now() + state.timerMax * 1000;
 
-      sendToAllGuests({
-        type: 'NEXT_PLAYER',
-        currentIndex: state.currentIndex,
-        currentPlayer: p,
-        currentBid: state.currentBid,
-        timer: state.timer
-      });
+      broadcastStateSync();
       sendToAllGuests({
         type: 'TICK',
         timer: state.timer,
@@ -2803,14 +2814,10 @@
         highestBidder: state.highestBidder,
         bidCount: state.bidCount,
         currentIndex: state.currentIndex,
-        currentPlayerId: state.currentPlayer ? state.currentPlayer.id : null,
         inHammer: state.inHammer,
         auctionClosed: state.auctionClosed
       });
-      renderStage();
-      updateHUD();
-      updateRightTabs();
-      saveSession();
+      [renderStage, updateHUD, updateRightTabs, saveSession].forEach(fn => { try { fn(); } catch (err) { console.error(fn.name + ' failed', err); } });
       startTimer();
     }
 
@@ -2826,7 +2833,10 @@
           bidCount: state.bidCount,
           timer: state.timer,
           teams: state.teams,
-          inHammer: state.inHammer
+          inHammer: state.inHammer,
+          poolIds: state.pool.map(p => p.id),
+          unsoldPool: state.unsoldPool,
+          acceleratedDone: state.acceleratedDone
         }
       });
     }
@@ -2835,19 +2845,19 @@
       state.lastTickAt = Date.now();
       state.hostLostSince = 0;
       if (Array.isArray(payload.participants)) state.participants = payload.participants;
+      if (Array.isArray(payload.unsoldPool)) state.unsoldPool = payload.unsoldPool;
       if (Array.isArray(payload.poolIds)) {
         const byId = {};
         RAW_PLAYERS.forEach(p => { byId[p.id] = p; });
         state.pool = payload.poolIds.map(id => byId[id]).filter(Boolean);
       }
-      if (Array.isArray(payload.unsoldPool)) state.unsoldPool = payload.unsoldPool;
       if (typeof payload.acceleratedDone === 'boolean') state.acceleratedDone = payload.acceleratedDone;
       if (typeof payload.paused === 'boolean') state.paused = payload.paused;
       if (getCurrentScreenName() === 'lobby') {
         enterAuctionScreen();
       }
       state.currentIndex = payload.currentIndex;
-      state.currentPlayer = payload.currentPlayer || state.pool[payload.currentIndex] || state.currentPlayer;
+      state.currentPlayer = payload.currentPlayer;
       state.currentBid = payload.currentBid;
       state.highestBidder = payload.highestBidder;
       state.bidCount = payload.bidCount;
@@ -2868,7 +2878,7 @@
       if (Array.isArray(t.participants)) state.participants = t.participants;
       if (typeof t.paused === 'boolean') state.paused = t.paused;
       if (t.auctionClosed) {
-        finishAuction();
+        if (getCurrentScreenName() !== 'results') finishAuction();
         return;
       }
       if (getCurrentScreenName() === 'lobby') {
@@ -2878,19 +2888,15 @@
         }
         return;
       }
-      const playerMismatch = (t.currentPlayerId && (!state.currentPlayer || state.currentPlayer.id !== t.currentPlayerId));
-      if (t.currentIndex !== state.currentIndex || playerMismatch) {
-        const candidate = state.pool[t.currentIndex];
-        if (candidate && (!t.currentPlayerId || candidate.id === t.currentPlayerId)) {
-          state.currentIndex = t.currentIndex;
-          state.currentPlayer = candidate;
-          state.inHammer = false;
-          document.getElementById('hammerOverlay').classList.add('hidden');
-          renderStage();
-        } else if (!state._lastResyncAsk || (Date.now() - state._lastResyncAsk > 900)) {
-          state._lastResyncAsk = Date.now();
-          sendToHost({ type: 'REQUEST_RESYNC' });
-        }
+      if (t.currentIndex !== state.currentIndex && state.pool[t.currentIndex]) {
+        state.currentIndex = t.currentIndex;
+        state.currentPlayer = state.pool[t.currentIndex];
+        state.inHammer = false;
+        document.getElementById('hammerOverlay').classList.add('hidden');
+        renderStage();
+      } else if (t.currentIndex !== state.currentIndex && (!state._lastResyncAsk || Date.now() - state._lastResyncAsk > 1500)) {
+        state._lastResyncAsk = Date.now();
+        sendToHost({ type: 'REQUEST_RESYNC' });
       }
       const bidChanged = t.currentBid !== state.currentBid || t.highestBidder !== state.highestBidder;
       const hammerChanged = t.inHammer !== state.inHammer;
@@ -2966,13 +2972,12 @@
     }
 
     function preloadNextPhotos() {
-      clearTimeout(state._preloadTimer);
-      state._preloadTimer = setTimeout(() => {
-        const nextP = state.pool[state.currentIndex + 1];
+      for (let offset = 1; offset <= 2; offset++) {
+        const nextP = state.pool[state.currentIndex + offset];
         if (nextP && !state.photoCache[nextP.name]) {
           fetchCricketerThumb(nextP);
         }
-      }, 200);
+      }
     }
 
     async function renderPlayerPhoto(p) {
@@ -3162,7 +3167,7 @@
       }
       myBidTeams.forEach((t) => {
         const isLeading = state.highestBidder === t.id;
-        const eligible = canTeamBid(t, nextAmt, p) && !isLeading && !state.inHammer && !state.paused;
+        const eligible = canTeamBid(t, nextAmt, p) && !isLeading && !state.inHammer;
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -3174,8 +3179,7 @@
         }`;
 
         let sub = `Bid ${fmtCr(nextAmt)}`;
-        if (state.paused) sub = 'PAUSED';
-        else if (isLeading) sub = 'YOU LEAD!';
+        if (isLeading) sub = 'YOU LEAD!';
         else if (p.nat === 'OS' && t.osCount >= 8) sub = 'OS FULL (8/8)';
         else if (nextAmt > getMaxBid(t)) sub = 'PURSE LIMIT';
 
@@ -3267,7 +3271,6 @@
           highestBidder: state.highestBidder,
           bidCount: state.bidCount,
           currentIndex: state.currentIndex,
-          currentPlayerId: state.currentPlayer ? state.currentPlayer.id : null,
           inHammer: state.inHammer,
           paused: state.paused,
           auctionClosed: state.auctionClosed
@@ -3277,20 +3280,18 @@
     }
 
     function startTimer() {
-      clearInterval(state.timerInterval);
-      state.timerInterval = null;
+      clearTimers();
       if (!state.bidEndsAt || state.bidEndsAt < Date.now()) {
         state.bidEndsAt = Date.now() + state.timer * 1000;
       }
       updateTimerUI();
+      // Use a Web Worker ticker so Host auction timer keeps running smoothly even when switching apps!
       if (typeof Worker !== 'undefined') {
         try {
-          if (!state.timerWorker) {
-            const blob = new Blob(['setInterval(() => postMessage(1), 1000);'], { type: 'application/javascript' });
-            const url = URL.createObjectURL(blob);
-            state.timerWorker = new Worker(url);
-            URL.revokeObjectURL(url);
-          }
+          const blob = new Blob(['setInterval(() => postMessage(1), 1000);'], { type: 'application/javascript' });
+          const wUrl = URL.createObjectURL(blob);
+          state.timerWorker = new Worker(wUrl);
+          setTimeout(() => URL.revokeObjectURL(wUrl), 1500);
           state.timerWorker.onmessage = onTimerTick;
           return;
         } catch (e) {}
@@ -3309,18 +3310,24 @@
     function clearTimers() {
       clearInterval(state.timerInterval);
       if (state.timerWorker) {
-        state.timerWorker.onmessage = null;
+        try { state.timerWorker.terminate(); } catch(e) {}
+        state.timerWorker = null;
       }
     }
 
     function triggerHammer() {
       if (state.role !== 'host' || state.inHammer) return;
+      try { triggerHammerInner(); } catch (err) { console.error('Hammer failed, recovering', err); recoverAdvance(); }
+    }
+
+    function triggerHammerInner() {
+      if (state.role !== 'host' || state.inHammer) return;
       clearTimers();
       state.inHammer = true;
       const p = state.currentPlayer;
+      if (!p) { recoverAdvance(); return; }
 
       if (!state.highestBidder) {
-        state._hammerAt = Date.now();
         state.unsoldPool.push(p);
         const evt = { status: 'UNSOLD', player: p };
         sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt });
@@ -3330,6 +3337,15 @@
       }
 
       const winner = state.teams[state.highestBidder];
+      if (!winner) {
+        state.highestBidder = null;
+        state.unsoldPool.push(p);
+        const evt0 = { status: 'UNSOLD', player: p };
+        sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt0 });
+        setTimeout(() => { state.currentIndex++; loadNextPlayer(); }, 900);
+        applyGuestHammer(evt0);
+        return;
+      }
       const rtmOwner = Object.values(state.teams).find(t =>
         t.id === p.prev && t.id !== winner.id && t.rtm > 0 && canTeamBid(t, state.currentBid, p)
       );
@@ -3356,10 +3372,15 @@
     }
 
     function hostFinalizeSale(team, player, price, viaRTM) {
+      try { hostFinalizeSaleInner(team, player, price, viaRTM); } catch (err) { console.error('Sale failed, recovering', err); recoverAdvance(); }
+    }
+
+    function hostFinalizeSaleInner(team, player, price, viaRTM) {
       clearTimeout(state.rtmTimeout);
+      if (state.auctionClosed) return;
+      if (!team) { state.unsoldPool.push(player); setTimeout(() => { state.currentIndex++; loadNextPlayer(); }, 900); return; }
       state.rtmResolved = true;
       state.rtmPending = null;
-      state._hammerAt = Date.now();
       team.purse = +(team.purse - price).toFixed(2);
       team.squad.push({ ...player, soldPrice: price, viaRTM });
       if (player.nat === 'OS') team.osCount++;
@@ -3412,7 +3433,7 @@
               rtmTeam.rtm--;
               hostFinalizeSale(rtmTeam, evt.player, evt.price, true);
             } else {
-              sendToHost({ type: 'RTM_DECISION', teamId: evt.rtmOwnerId, useRTM: true });
+              sendToHost({ type: 'RTM_DECISION', clientId: state.clientId, teamId: evt.rtmOwnerId, useRTM: true });
             }
           };
           btnDecline.onclick = () => {
@@ -3424,7 +3445,7 @@
               state.rtmPending = null;
               hostFinalizeSale(state.teams[evt.winnerId], evt.player, evt.price, false);
             } else {
-              sendToHost({ type: 'RTM_DECISION', teamId: evt.rtmOwnerId, useRTM: false });
+              sendToHost({ type: 'RTM_DECISION', clientId: state.clientId, teamId: evt.rtmOwnerId, useRTM: false });
             }
           };
         }
@@ -3511,7 +3532,6 @@
       `).join('') : `<div class="text-center text-xs text-slate-500 py-8">No players bought for ${viewTeam.id} yet.</div>`;
 
       const teamsBox = document.getElementById('tabTeams');
-      if (teamsBox.classList.contains('hidden')) return;
       teamsBox.innerHTML = '';
       Object.values(state.teams).forEach(t => {
         const row = document.createElement('div');
@@ -3610,6 +3630,9 @@
     function hostCloseAuctionNow() {
       if (state.role !== 'host') return;
       clearTimers();
+      clearTimeout(state.rtmTimeout);
+      state.rtmPending = null;
+      state.rtmResolved = true;
       state.inHammer = false;
       state.auctionClosed = true;
       const endMsg = { type: 'AUCTION_END', teams: state.teams };
@@ -3623,6 +3646,9 @@
     function autoCompleteAuction() {
       if (state.role !== 'host') return;
       clearTimers();
+      clearTimeout(state.rtmTimeout);
+      state.rtmPending = null;
+      state.rtmResolved = true;
       const remaining = state.pool.slice(state.currentIndex).concat(state.unsoldPool);
       for (const p of remaining) {
         const needy = Object.values(state.teams)
@@ -3663,7 +3689,7 @@
 
     function ensureAllLineups() {
       Object.values(state.teams).forEach(t => {
-        if (!Array.isArray(t.mainXI) || !Array.isArray(t.impactIds) || (t.mainXI.length === 0 && t.squad.length > 0)) {
+        if (!Array.isArray(t.mainXI) || !Array.isArray(t.impactIds)) {
           autoPickLineup(t);
         }
       });
@@ -3686,7 +3712,8 @@
       if (bowl >= 5) balance += 25; else balance += bowl * 4;
       balance = Math.min(100, balance);
 
-      const total = +(ability * 0.65 + balance * 0.35).toFixed(1);
+      const short = Math.max(0, state.minSquad - sq.length);
+      const total = Math.max(0, +(ability * 0.65 + balance * 0.35 - short * 1.5).toFixed(1));
       return { ability, balance, total, star: top[0] ? top[0].name : '-' };
     }
 
@@ -3698,7 +3725,7 @@
       const impPlayers = sq.filter(p => impIds.includes(p.id));
       if (xiPlayers.length === 0) return { xiOvr: 0, impBonus: 0, balance: 0, total: 0 };
 
-      const xiOvr = Math.round(xiPlayers.reduce((s, p) => s + p.ovr, 0) / xiPlayers.length);
+      const xiOvr = Math.round(xiPlayers.reduce((s, p) => s + p.ovr, 0) / Math.max(11, xiPlayers.length));
       const bestImp = impPlayers.sort((a, b) => b.ovr - a.ovr)[0];
       const impBonus = bestImp ? +(bestImp.ovr * 0.08).toFixed(1) : 0;
 
@@ -3962,11 +3989,12 @@
       if (state.role === 'host') {
         sendToAllGuests({ type: 'XI_SYNC', teamId: team.id, mainXI: team.mainXI, impactIds: team.impactIds });
       } else {
-        sendToHost({ type: 'XI_UPDATE', teamId: team.id, mainXI: team.mainXI, impactIds: team.impactIds });
+        sendToHost({ type: 'XI_UPDATE', clientId: state.clientId, teamId: team.id, mainXI: team.mainXI, impactIds: team.impactIds });
       }
     }
 
     function simulateSeason() {
+      if (state.role === 'guest') { sendToHost({ type: 'SEASON_REQ' }); showToast('Asked Host to run the season...', 'info'); return; }
       ensureAllLineups();
       const teamIds = Object.keys(state.teams);
       const res = {};
@@ -3985,6 +4013,17 @@
           }
         }
       }
+      const sorted0 = [...teamIds].sort((a, b) => res[b].pts - res[a].pts || ratings[b] - ratings[a]);
+      let champ0 = sorted0[0];
+      if (sorted0.length >= 2) {
+        const fA = sorted0[0], fB = sorted0[1];
+        champ0 = Math.random() < (1 / (1 + Math.pow(10, (ratings[fB] - ratings[fA]) / 12))) ? fA : fB;
+      }
+      sendToAllGuests({ type: 'SEASON_RESULT', res, champId: champ0 });
+      applySeasonResult(res, champ0);
+    }
+
+    function applySeasonResult(res, champId) {
       lastSeasonResults = res;
       activeRankTab = 'season';
       document.querySelectorAll('.rank-tab').forEach(t => {
@@ -3995,12 +4034,6 @@
       });
       renderAllRankings();
 
-      const sorted = [...teamIds].sort((a, b) => res[b].pts - res[a].pts || ratings[b] - ratings[a]);
-      let champId = sorted[0];
-      if (sorted.length >= 2) {
-        const fA = sorted[0], fB = sorted[1];
-        champId = Math.random() < (1 / (1 + Math.pow(10, (ratings[fB] - ratings[fA]) / 12))) ? fA : fB;
-      }
       const champ = state.teams[champId];
       const allBought = Object.values(state.teams).flatMap(t => t.squad);
       const bestBat = allBought.filter(p => p.role === 'BAT' || p.role === 'WK').sort((a, b) => b.bat - a.bat)[0];
@@ -4022,36 +4055,6 @@
     }
 
     // ==================== LIVE VOICE CHAT (WebRTC) & ROOM CHAT ====================
-    function unlockAllVoiceAudio() {
-      if (!state.soundOn) return;
-      document.querySelectorAll('#voiceAudioContainer audio').forEach(a => {
-        a.muted = false;
-        a.volume = 1.0;
-        if (a.paused) {
-          const p = a.play();
-          if (p && p.catch) p.catch(() => {});
-        }
-      });
-    }
-    document.addEventListener('pointerdown', unlockAllVoiceAudio, { passive: true });
-
-    function pruneStaleVoiceCalls() {
-      const validPids = new Set();
-      (state.participants || []).forEach(p => {
-        if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host') validPids.add(p.peerId);
-      });
-      if (state.roomCode) validPids.add('iplpro-' + state.roomCode);
-      Object.keys(state.mediaCalls || {}).forEach(pid => {
-        if (!validPids.has(pid)) {
-          try { state.mediaCalls[pid].close(); } catch(e) {}
-          delete state.mediaCalls[pid];
-          const el = document.getElementById('audio_' + pid);
-          if (el) el.remove();
-        }
-      });
-      updateVoiceCount();
-    }
-
     function attachRemoteAudio(peerId, stream) {
       const box = document.getElementById('voiceAudioContainer');
       let audio = document.getElementById('audio_' + peerId);
@@ -4066,11 +4069,7 @@
       audio.muted = !state.soundOn;
       audio.volume = state.soundOn ? 1.0 : 0.0;
       const playPromise = audio.play();
-      if (playPromise && playPromise.catch) {
-        playPromise.catch(() => {
-          showToast('Tap anywhere to hear friends voice!', 'info');
-        });
-      }
+      if (playPromise && playPromise.catch) playPromise.catch(() => {});
       updateVoiceCount();
     }
 
@@ -4082,38 +4081,23 @@
 
     function handleIncomingVoiceCall(call) {
       try {
-        const pid = call.peer;
-        const prev = state.mediaCalls[pid];
-        if (prev && prev !== call) {
-          try { prev.close(); } catch(e) {}
-        }
-        call._hasLocalStream = !!state.localStream;
-        state.mediaCalls[pid] = call;
         call.answer(state.localStream || undefined);
-        call.on('stream', (remoteStream) => attachRemoteAudio(pid, remoteStream));
+        state.mediaCalls[call.peer] = call;
+        call.on('stream', (remoteStream) => attachRemoteAudio(call.peer, remoteStream));
         call.on('close', () => {
-          if (state.mediaCalls[pid] === call) {
-            delete state.mediaCalls[pid];
-            const el = document.getElementById('audio_' + pid);
-            if (el) el.remove();
-            updateVoiceCount();
-          }
-        });
-        call.on('error', () => {
-          if (state.mediaCalls[pid] === call) {
-            delete state.mediaCalls[pid];
-            updateVoiceCount();
-          }
+          const el = document.getElementById('audio_' + call.peer);
+          if (el) el.remove();
+          updateVoiceCount();
         });
       } catch (e) {}
     }
 
     function callAllRoomPeers() {
-      if (!state.peer || !state.peer.id || state.peer.destroyed || !state.localStream) return;
-      pruneStaleVoiceCalls();
+      if (!state.peer || !state.localStream) return;
       const myPeerId = state.peer.id;
       const targetPeerIds = new Set();
 
+      // Add all participants with valid remote peerIds (full mesh: everyone hears everyone!)
       (state.participants || []).forEach(p => {
         if (p.peerId && p.peerId !== 'local' && p.peerId !== 'tab' && p.peerId !== 'host' && p.peerId !== myPeerId) {
           targetPeerIds.add(p.peerId);
@@ -4129,13 +4113,10 @@
       }
 
       targetPeerIds.forEach(pid => {
-        const existing = state.mediaCalls[pid];
-        // Skip if we already have an active call carrying our localStream
-        if (existing && existing.open && existing._hasLocalStream) return;
-        // Close old receive-only call ONLY after tracking replacement so old close event won't wipe new audio
-        if (existing && !existing._hasLocalStream) {
+        // Close old receive-only call if we now have a localStream to send
+        if (state.mediaCalls[pid] && !state.mediaCalls[pid]._hasLocalStream) {
+          try { state.mediaCalls[pid].close(); } catch(e) {}
           delete state.mediaCalls[pid];
-          try { existing.close(); } catch(e) {}
         }
         if (!state.mediaCalls[pid]) {
           try {
@@ -4145,18 +4126,10 @@
               state.mediaCalls[pid] = call;
               call.on('stream', (rs) => attachRemoteAudio(pid, rs));
               call.on('close', () => {
-                if (state.mediaCalls[pid] === call) {
-                  delete state.mediaCalls[pid];
-                  const el = document.getElementById('audio_' + pid);
-                  if (el) el.remove();
-                  updateVoiceCount();
-                }
-              });
-              call.on('error', () => {
-                if (state.mediaCalls[pid] === call) {
-                  delete state.mediaCalls[pid];
-                  updateVoiceCount();
-                }
+                const el = document.getElementById('audio_' + pid);
+                if (el) el.remove();
+                delete state.mediaCalls[pid];
+                updateVoiceCount();
               });
             }
           } catch (e) {}
@@ -4174,9 +4147,7 @@
           return;
         }
         try {
-          state.localStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-          });
+          state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           state.micActive = true;
           callAllRoomPeers();
           showToast('Mic On! You can talk live while bidding.', 'success');
@@ -4209,6 +4180,7 @@
       if (list.children.length === 1 && list.children[0].classList.contains('text-center')) {
         list.innerHTML = '';
       }
+      if (msg.id) { const seen = (appendChatMessage._seen = appendChatMessage._seen || new Set()); if (seen.has(msg.id)) return; seen.add(msg.id); }
       const isMe = msg.clientId === state.clientId;
       const tObj = TEAMS.find(t => t.id === msg.teamId);
       const color = tObj ? tObj.color : '#facc15';
@@ -4216,8 +4188,8 @@
       row.className = `px-2.5 py-1.5 rounded-xl border ${isMe ? 'bg-amber-500/10 border-amber-500/30' : 'bg-slate-900/90 border-slate-800'}`;
       row.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <span class="font-black text-[11px]" style="color:${color}">${msg.teamId} • ${msg.sender}</span>
-          <span class="text-[10px] text-slate-500">${msg.time || ''}</span>
+          <span class="font-black text-[11px]" style="color:${color}">${esc(msg.teamId)} • ${esc(msg.sender)}</span>
+          <span class="text-[10px] text-slate-500">${esc(msg.time || '')}</span>
         </div>
         <div class="text-slate-200 mt-0.5 break-words"></div>
       `;
@@ -4236,6 +4208,7 @@
       const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const msg = {
         type: 'CHAT_MSG',
+        id: state.clientId + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         clientId: state.clientId,
         teamId: state.myTeamId,
         sender: state.myName,
@@ -4273,9 +4246,12 @@
     document.getElementById('btnOpenWaitingRoom').addEventListener('click', openHostRoom);
     document.getElementById('inputJoinCode').addEventListener('input', (e) => {
       const code = e.target.value.trim().toUpperCase();
-      if (code.length >= 6 && typeof Peer !== 'undefined' && !state.role) {
+      if (/^[A-Z0-9]{6,8}$/.test(code) && typeof Peer !== 'undefined' && !state.role) {
         try {
+          if (state._peekPeer) { try { state._peekPeer.destroy(); } catch (err) {} }
           const tempPeer = new Peer(undefined, PEER_CONFIG);
+          state._peekPeer = tempPeer;
+          setTimeout(() => { try { tempPeer.destroy(); } catch (err) {} }, 8000);
           tempPeer.on('open', () => {
             const c = tempPeer.connect('iplpro-' + code);
             c.on('open', () => c.send({ type: 'PEEK_ROOM' }));
@@ -4359,12 +4335,12 @@
     });
 
     document.getElementById('btnDownloadApp').addEventListener('click', () => {
-      const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html' });
+      const blob = new Blob([ORIGINAL_HTML], { type: 'text/html' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'ipl_auction_pro.html';
       a.click();
-      URL.revokeObjectURL(a.href);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
       showToast('Downloaded ipl_auction_pro.html! Host it (e.g. Netlify Drop) to share live.', 'success');
     });
 
@@ -4406,34 +4382,6 @@
         triggerHammer();
       }
     });
-    function syncLiveTimerButtons() {
-      document.querySelectorAll('.live-timer-btn').forEach(b => {
-        const active = parseInt(b.dataset.liveSec, 10) === state.timerMax;
-        b.className = active
-          ? 'live-timer-btn px-2 py-0.5 rounded text-[11px] font-black bg-amber-400 text-slate-950'
-          : 'live-timer-btn px-2 py-0.5 rounded text-[11px] font-bold text-slate-300 hover:bg-slate-800';
-      });
-    }
-
-    document.querySelectorAll('.live-timer-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (state.role !== 'host') return;
-        const sec = parseInt(btn.dataset.liveSec, 10);
-        if (!sec) return;
-        state.timerMax = sec;
-        if (!state.inHammer && !state.paused && state.timer > sec) {
-          state.timer = sec;
-          state.bidEndsAt = Date.now() + sec * 1000;
-        }
-        syncLiveTimerButtons();
-        updateTimerUI();
-        saveSession();
-        addFeed(`<span class="text-amber-300 font-bold">⏱️ Bid timer speed changed to ${sec}s</span>`);
-        sendToAllGuests({ type: 'TIMER_SPEED_SYNC', timerMax: state.timerMax, timer: state.timer });
-        showToast(`Bid timer set to ${sec}s!`, 'success');
-      });
-    });
-
     document.getElementById('btnPauseAuction').addEventListener('click', () => {
       state.paused = !state.paused;
       if (!state.paused && state.timer > 0) {
@@ -4444,7 +4392,6 @@
         ? '<i data-lucide="play" class="w-3.5 h-3.5"></i> <span>Resume</span>'
         : '<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause</span>';
       if (window.lucide) lucide.createIcons();
-      renderFriendsBidPad();
       sendToAllGuests({ type: 'PAUSE_SYNC', paused: state.paused, timer: state.timer });
     });
 
@@ -4466,26 +4413,20 @@
       }
 
       if (state.role === 'host') {
-        if (!state.peer || state.peer.destroyed) {
-          startHostPeer(state.roomCode, true);
-        } else if (state.peer.disconnected) {
-          setTimeout(() => {
-            if (state.role === 'host' && state.peer && state.peer.disconnected) {
-              startHostPeer(state.roomCode, true);
-            }
-          }, 2000);
-        }
-        if (getCurrentScreenName() === 'auction') {
-          if (state.inHammer && !state.rtmPending && state._hammerAt && (Date.now() - state._hammerAt > 1500)) {
-            state._hammerAt = 0;
-            state.currentIndex++;
-            loadNextPlayer();
-          } else if (!state.paused && !state.inHammer && state.bidEndsAt > 0) {
-            state.timer = Math.max(0, Math.ceil((state.bidEndsAt - Date.now()) / 1000));
-            updateTimerUI();
-            broadcastStateSync();
-            if (state.timer <= 0) triggerHammer();
-          }
+        if (getCurrentScreenName() === 'auction' && !state.paused && !state.inHammer && state.bidEndsAt > 0) {
+          state.timer = Math.max(0, Math.ceil((state.bidEndsAt - Date.now()) / 1000));
+          updateTimerUI();
+          sendToAllGuests({
+            type: 'TICK',
+            timer: state.timer,
+            currentBid: state.currentBid,
+            highestBidder: state.highestBidder,
+            bidCount: state.bidCount,
+            currentIndex: state.currentIndex,
+            inHammer: state.inHammer,
+            auctionClosed: state.auctionClosed
+          });
+          if (state.timer <= 0) triggerHammer();
         }
       } else if (state.role === 'guest') {
         if (getCurrentScreenName() === 'auction' && state.currentPlayer) {
@@ -4493,26 +4434,16 @@
           renderFriendsBidPad();
           updateTimerUI();
         }
-        if (!state.peer || state.peer.destroyed || state.peer.disconnected) {
-          startGuestPeer(state.roomCode, true);
-          return;
-        }
         if (!state.hostConn || !state.hostConn.open) {
-          const tickBefore = state.lastTickAt;
           reconnectGuestDataChannel(state.roomCode);
-          setTimeout(() => {
-            if (state.role === 'guest' && state.lastTickAt === tickBefore) {
-              startGuestPeer(state.roomCode, true);
-            }
-          }, 1800);
         } else {
           const tickBefore = state.lastTickAt;
           sendToHost({ type: 'REQUEST_RESYNC' });
           setTimeout(() => {
             if (state.role === 'guest' && state.lastTickAt === tickBefore) {
-              startGuestPeer(state.roomCode, true);
+              reconnectGuestDataChannel(state.roomCode);
             }
-          }, 1500);
+          }, 2200);
         }
       }
     }
@@ -4528,23 +4459,23 @@
 
     window.addEventListener('online', () => {
       if (!state.role || !state.roomCode) return;
-      state.hostLostSince = 0;
-      state._reconnectingData = 0;
-      showToast('Back online! Syncing live bid...', 'success');
-      if (state.role === 'guest') {
-        startGuestPeer(state.roomCode, true);
-        return;
-      }
+      showToast('Back online! Reconnecting...', 'success');
       if (!state.peer || state.peer.destroyed) {
-        startHostPeer(state.roomCode, true);
+        if (state.role === 'host') startHostPeer(state.roomCode, true);
+        else startGuestPeer(state.roomCode, true);
         return;
       }
       if (state.peer.disconnected) {
         try { state.peer.reconnect(); } catch(e) {}
       }
       setTimeout(() => {
-        document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
-        if (getCurrentScreenName() === 'auction') broadcastStateSync();
+        if (state.role === 'guest') {
+          if (!state.hostConn || !state.hostConn.open) reconnectGuestDataChannel(state.roomCode);
+          else sendToHost({ type: 'REQUEST_RESYNC' });
+        } else if (state.role === 'host') {
+          document.getElementById('connStatusBadge').textContent = '🟢 Live Online! Share code with friends.';
+          if (getCurrentScreenName() === 'auction') broadcastStateSync();
+        }
       }, 400);
     });
 
@@ -4577,7 +4508,38 @@
       const prevPeer = state.peer;
       if (!fromRemoteClose) {
         if (state.role === 'host') {
-          sendToAllGuests({ type: 'ROOM_CLOSED' });
+          const otherGuests = (state.participants || []).filter(p => p.clientId && p.clientId !== state.clientId && !p.isLocal);
+          if (otherGuests.length > 0) {
+            const nextHost = otherGuests.find(p => !p.isSpectator && p.teamId !== 'SPEC' && p.teamId !== 'UNPICKED') || otherGuests[0];
+            const nextParticipants = state.participants.filter(p => p.clientId !== state.clientId);
+            sendToAllGuests({
+              type: 'HOST_HANDOFF',
+              newHostClientId: nextHost.clientId,
+              participants: nextParticipants,
+              screen: getCurrentScreenName(),
+              stateSnapshot: {
+                mode: state.mode,
+                poolSize: state.poolSize,
+                timerMax: state.timerMax,
+                minSquad: state.minSquad,
+                teams: state.teams,
+                poolIds: state.pool.map(p => p.id),
+                unsoldPool: state.unsoldPool,
+                acceleratedDone: state.acceleratedDone,
+                currentIndex: state.currentIndex,
+                currentPlayer: state.currentPlayer,
+                currentBid: state.currentBid,
+                highestBidder: state.highestBidder,
+                bidCount: state.bidCount,
+                timer: state.timer,
+                paused: state.paused,
+                inHammer: state.inHammer,
+                rtmPending: state.rtmPending
+              }
+            });
+          } else {
+            sendToAllGuests({ type: 'ROOM_CLOSED' });
+          }
         } else if (state.role === 'guest') {
           sendToHost({ type: 'LEAVE_ROOM', clientId: state.clientId });
         }
@@ -4609,6 +4571,17 @@
       try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
       document.getElementById('hammerOverlay').classList.add('hidden');
       document.getElementById('rtmPromptActions').classList.add('hidden');
+      Object.values(state.mediaCalls || {}).forEach(c => { try { c.close(); } catch (e) {} });
+      state.mediaCalls = {};
+      const vBox = document.getElementById('voiceAudioContainer'); if (vBox) vBox.innerHTML = '';
+      if (state.localStream) { state.localStream.getTracks().forEach(t => t.stop()); state.localStream = null; }
+      state.micActive = false;
+      const micBtn = document.getElementById('btnToggleMic');
+      micBtn.className = 'px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition text-xs font-bold flex items-center gap-1.5';
+      micBtn.innerHTML = '<i data-lucide="mic-off" class="w-4 h-4 text-slate-400"></i><span>Mic Off</span>';
+      if (window.lucide) lucide.createIcons();
+      updateVoiceCount();
+      Object.assign(state, { pool: [], currentIndex: 0, currentPlayer: null, currentBid: 0, highestBidder: null, bidCount: 0, queuedBid: null, hostLostSince: 0, promotingHost: false, joinedOnce: false, rtmPending: null, rtmResolved: false, auctionClosed: false });
       clearOldResultsUI();
       setLobbyRoomLocked(false);
       document.getElementById('screenAuction').classList.add('hidden');
@@ -4625,31 +4598,24 @@
     }
 
     function updateMyDisplayName() {
-      const val = document.getElementById('inputEditMyName').value.trim().slice(0, 18);
+      const val = cleanName(document.getElementById('inputEditMyName').value, '');
       if (!val) { showToast('Enter a valid name', 'error'); return; }
       state.myName = val;
-      state._nameEdited = true;
       document.getElementById('inputMyName').value = val;
-      if (state.teams[state.myTeamId]) state.teams[state.myTeamId].owner = val;
       setLobbyRoomLocked(true);
       if (state.role === 'host') {
         const me = state.participants.find(p => p.clientId === state.clientId);
         if (me) me.name = val;
+        if (state.teams[state.myTeamId]) state.teams[state.myTeamId].owner = val;
         sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
         renderWaitingLounge();
-        if (getCurrentScreenName() === 'auction') {
-          renderFriendsBidPad();
-          updateBidDisplay();
-          updateHUD();
-          broadcastStateSync();
-        }
       } else if (state.role === 'guest') {
         const me = state.participants.find(p => p.clientId === state.clientId);
         if (me) me.name = val;
         renderWaitingLounge();
         sendToHost({ type: 'UPDATE_NAME', clientId: state.clientId, name: val });
       }
-      saveSession(true);
+      saveSession();
       showToast(`Name updated to ${val}!`, 'success');
     }
     document.getElementById('btnUpdateMyName').addEventListener('click', updateMyDisplayName);
@@ -4744,11 +4710,11 @@
 
     document.addEventListener('keydown', (e) => {
       if (document.getElementById('screenAuction').classList.contains('hidden')) return;
-      if (document.activeElement.tagName === 'INPUT') return;
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName)) return;
       if (e.code === 'Space') {
         e.preventDefault();
         requestBid(state.myTeamId);
-      } else if (e.key.toLowerCase() === 's' && state.role === 'host' && !state.inHammer) {
+      } else if (e.key.toLowerCase() === 's' && e.shiftKey && state.role === 'host' && !state.inHammer) {
         triggerHammer();
       }
     });
