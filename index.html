@@ -1481,6 +1481,10 @@
           } else if (screen === 'auction') {
             if (!state.paused && !state.inHammer && state.bidEndsAt > 0 && Date.now() > state.bidEndsAt + 1200) {
               triggerHammer();
+            } else if (state.inHammer && !state.rtmPending && state._hammerAt && (Date.now() - state._hammerAt > 2800)) {
+              state._hammerAt = 0;
+              state.currentIndex++;
+              loadNextPlayer();
             } else if ((state.paused || state.inHammer) && state.guestConns.some(c => c && c.open)) {
               sendToAllGuests({
                 type: 'HEARTBEAT',
@@ -1497,7 +1501,12 @@
           const staleTick = tickAge > 3500;
           if (connDead || staleTick) {
             if (!state.hostLostSince) state.hostLostSince = Date.now();
-            if (connDead || tickAge > 11000) {
+            if (tickAge > 6500 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+              if (!state._fullPeerReconnAt || Date.now() - state._fullPeerReconnAt > 6000) {
+                state._fullPeerReconnAt = Date.now();
+                startGuestPeer(state.roomCode, true);
+              }
+            } else if (connDead) {
               reconnectGuestDataChannel(state.roomCode);
             } else {
               sendToHost({ type: 'REQUEST_RESYNC' });
@@ -2078,13 +2087,19 @@
           saveSession();
           sfxBid();
         } else if (msg.type === 'UPDATE_NAME') {
-          const p = state.participants.find(x => x.clientId === msg.clientId);
+          const p = state.participants.find(x => x.clientId === msg.clientId) || (fromConn && fromConn.peer ? state.participants.find(x => x.peerId === fromConn.peer) : null);
           if (p && msg.name) {
             p.name = msg.name.trim().slice(0, 18) || p.name;
             if (state.teams[p.teamId]) state.teams[p.teamId].owner = p.name;
             sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
             renderWaitingLounge();
-            saveSession();
+            if (getCurrentScreenName() === 'auction') {
+              renderFriendsBidPad();
+              updateBidDisplay();
+              updateHUD();
+              broadcastStateSync();
+            }
+            saveSession(true);
           }
         } else if (msg.type === 'LEAVE_ROOM') {
           const leaver = state.participants.find(p => p.clientId === msg.clientId);
@@ -2284,6 +2299,12 @@
           state.participants = msg.participants;
           const me = (state.participants || []).find(p => p.clientId === state.clientId);
           if (me) {
+            if (state._nameEdited && state.myName && me.name !== state.myName) {
+              me.name = state.myName;
+              sendToHost({ type: 'UPDATE_NAME', clientId: state.clientId, name: state.myName });
+            } else if (me.name && me.name !== state.myName) {
+              state.myName = me.name;
+            }
             if (me.teamId === 'UNPICKED' && state.myTeamId && state.myTeamId !== 'UNPICKED') {
               sendToHost({ type: 'SELECT_TEAM', clientId: state.clientId, name: state.myName, teamId: state.myTeamId });
             } else {
@@ -3299,6 +3320,7 @@
       const p = state.currentPlayer;
 
       if (!state.highestBidder) {
+        state._hammerAt = Date.now();
         state.unsoldPool.push(p);
         const evt = { status: 'UNSOLD', player: p };
         sendToAllGuests({ type: 'HAMMER_EVENT', payload: evt });
@@ -3337,6 +3359,7 @@
       clearTimeout(state.rtmTimeout);
       state.rtmResolved = true;
       state.rtmPending = null;
+      state._hammerAt = Date.now();
       team.purse = +(team.purse - price).toFixed(2);
       team.squad.push({ ...player, soldPrice: price, viaRTM });
       if (player.nat === 'OS') team.osCount++;
@@ -4443,20 +4466,26 @@
       }
 
       if (state.role === 'host') {
-        if (getCurrentScreenName() === 'auction' && !state.paused && !state.inHammer && state.bidEndsAt > 0) {
-          state.timer = Math.max(0, Math.ceil((state.bidEndsAt - Date.now()) / 1000));
-          updateTimerUI();
-          sendToAllGuests({
-            type: 'TICK',
-            timer: state.timer,
-            currentBid: state.currentBid,
-            highestBidder: state.highestBidder,
-            bidCount: state.bidCount,
-            currentIndex: state.currentIndex,
-            inHammer: state.inHammer,
-            auctionClosed: state.auctionClosed
-          });
-          if (state.timer <= 0) triggerHammer();
+        if (!state.peer || state.peer.destroyed) {
+          startHostPeer(state.roomCode, true);
+        } else if (state.peer.disconnected) {
+          setTimeout(() => {
+            if (state.role === 'host' && state.peer && state.peer.disconnected) {
+              startHostPeer(state.roomCode, true);
+            }
+          }, 2000);
+        }
+        if (getCurrentScreenName() === 'auction') {
+          if (state.inHammer && !state.rtmPending && state._hammerAt && (Date.now() - state._hammerAt > 1500)) {
+            state._hammerAt = 0;
+            state.currentIndex++;
+            loadNextPlayer();
+          } else if (!state.paused && !state.inHammer && state.bidEndsAt > 0) {
+            state.timer = Math.max(0, Math.ceil((state.bidEndsAt - Date.now()) / 1000));
+            updateTimerUI();
+            broadcastStateSync();
+            if (state.timer <= 0) triggerHammer();
+          }
         }
       } else if (state.role === 'guest') {
         if (getCurrentScreenName() === 'auction' && state.currentPlayer) {
@@ -4464,16 +4493,26 @@
           renderFriendsBidPad();
           updateTimerUI();
         }
+        if (!state.peer || state.peer.destroyed || state.peer.disconnected) {
+          startGuestPeer(state.roomCode, true);
+          return;
+        }
         if (!state.hostConn || !state.hostConn.open) {
+          const tickBefore = state.lastTickAt;
           reconnectGuestDataChannel(state.roomCode);
+          setTimeout(() => {
+            if (state.role === 'guest' && state.lastTickAt === tickBefore) {
+              startGuestPeer(state.roomCode, true);
+            }
+          }, 1800);
         } else {
           const tickBefore = state.lastTickAt;
           sendToHost({ type: 'REQUEST_RESYNC' });
           setTimeout(() => {
             if (state.role === 'guest' && state.lastTickAt === tickBefore) {
-              reconnectGuestDataChannel(state.roomCode);
+              startGuestPeer(state.roomCode, true);
             }
-          }, 2200);
+          }, 1500);
         }
       }
     }
@@ -4586,24 +4625,31 @@
     }
 
     function updateMyDisplayName() {
-      const val = document.getElementById('inputEditMyName').value.trim();
+      const val = document.getElementById('inputEditMyName').value.trim().slice(0, 18);
       if (!val) { showToast('Enter a valid name', 'error'); return; }
       state.myName = val;
+      state._nameEdited = true;
       document.getElementById('inputMyName').value = val;
+      if (state.teams[state.myTeamId]) state.teams[state.myTeamId].owner = val;
       setLobbyRoomLocked(true);
       if (state.role === 'host') {
         const me = state.participants.find(p => p.clientId === state.clientId);
         if (me) me.name = val;
-        if (state.teams[state.myTeamId]) state.teams[state.myTeamId].owner = val;
         sendToAllGuests({ type: 'LOBBY_SYNC', participants: state.participants, kickedClientIds: Array.from(state.kickedClientIds) });
         renderWaitingLounge();
+        if (getCurrentScreenName() === 'auction') {
+          renderFriendsBidPad();
+          updateBidDisplay();
+          updateHUD();
+          broadcastStateSync();
+        }
       } else if (state.role === 'guest') {
         const me = state.participants.find(p => p.clientId === state.clientId);
         if (me) me.name = val;
         renderWaitingLounge();
         sendToHost({ type: 'UPDATE_NAME', clientId: state.clientId, name: val });
       }
-      saveSession();
+      saveSession(true);
       showToast(`Name updated to ${val}!`, 'success');
     }
     document.getElementById('btnUpdateMyName').addEventListener('click', updateMyDisplayName);
