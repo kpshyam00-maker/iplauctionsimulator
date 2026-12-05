@@ -1490,7 +1490,7 @@
       const idle = now - wd.at;
       try {
         if (state.rtmPending) {
-          if (idle > 14000) {
+          if (idle > 10000) {
             wd.at = now;
             clearTimeout(state.rtmTimeout);
             const w = state.teams[state.highestBidder];
@@ -1500,14 +1500,16 @@
             if (w && p) hostFinalizeSale(w, p, state.currentBid, false); else recoverAdvance();
           }
         } else if (state.inHammer) {
-          if (idle > 6000) { wd.at = now; recoverAdvance(); }
-        } else if (idle > 5000) {
+          if (idle > 2500) { wd.at = now; recoverAdvance(); }
+        } else if (idle > 3000) {
           wd.at = now;
           if (state.bidEndsAt && now > state.bidEndsAt) triggerHammer();
           else { startTimer(); onTimerTick(); }
         }
       } catch (err) { console.error('Watchdog error', err); wd.at = now; }
     }
+
+    setInterval(() => { if (state.role === 'host' && getCurrentScreenName() === 'auction') hostWatchdog(); }, 1000);
 
     function startAutoSyncLoop() {
       clearInterval(state.autoSyncInterval);
